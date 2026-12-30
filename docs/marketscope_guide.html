@@ -480,7 +480,7 @@
               <h3 class="text-sm font-bold text-[var(--foreground)]">6. Walk-Forward ML &amp; Backtesting Engine</h3>
               <span class="px-2 py-0.5 rounded-md text-xs font-medium bg-[var(--accent)] text-[var(--foreground)] shrink-0">Pro</span>
             </div>
-            <p class="text-xs text-[var(--muted-foreground)]">Strictly causal features with purged walk-forward <code class="text-xs">TimeSeriesSplit</code> (zero look-ahead leakage). Compares Logistic Regression, Random Forest, Gradient Boosting &amp; Ensemble, predicts R1 touch probability, and reports net equity curve, Sharpe, drawdown, win rate, and low-AUC warnings.</p>
+            <p class="text-xs text-[var(--muted-foreground)]">Strictly causal features with expanding purged walk-forward folds; each boundary removes the full forward-label horizon and undersized folds are skipped. Compares Logistic Regression, Random Forest, Gradient Boosting &amp; Ensemble, predicts R1 touch probability, and reports net equity curve, Sharpe, drawdown, win rate, and low-AUC warnings.</p>
             <div class="text-xs mono text-[var(--primary)]">engine/ml_backtest.py</div>
           </article>
 
@@ -856,7 +856,7 @@
         <div>
           <span class="text-xs font-semibold text-[var(--primary)] uppercase tracking-wider">Flowchart 3 of 3</span>
           <h2 class="text-xl font-bold text-[var(--foreground)]">Automated CE/PE Options Trading &amp; Adaptive Exit Loop</h2>
-          <p class="text-sm text-[var(--muted-foreground)]">Decision flow executed by <span class="mono">engine/auto_trader.py</span> and <span class="mono">server/tradingService.js</span> for both Paper Testing and Live 5paisa trading. <a href="auto_trader_flowchart.html" class="text-[var(--primary)] font-semibold underline">Open detailed 4-diagram auto_trader flowchart ↗</a></p>
+          <p class="text-sm text-[var(--muted-foreground)]">Decision flow executed by <span class="mono">engine/trading_decision.py</span> through the <span class="mono">engine/auto_trader.py</span> CLI facade and <span class="mono">server/tradingService.js</span> for Paper Testing and Live 5paisa trading. <a href="auto_trader_flowchart.html" class="text-[var(--primary)] font-semibold underline">Open detailed 4-diagram auto_trader flowchart ↗</a></p>
         </div>
         <div class="overflow-x-auto rounded-xl bg-[var(--background)] border border-[var(--border)] p-3">
           <svg class="flow-svg w-full min-w-[880px]" viewBox="0 0 980 430" role="img" aria-label="Automated CE/PE Option Trading and Exit Loop Flowchart">
@@ -1301,7 +1301,13 @@ REM 3. Double-click start_windows.bat → opens http://localhost:3050</code></pr
         <pre class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-4 text-xs overflow-x-auto leading-relaxed"><code>market-decision-tool/
 ├── engine/
 │   ├── analyze.py              # Unified JSON CLI entry point
-│   ├── auto_trader.py          # Adaptive CE/PE engine, Regime/ML Meta/Triple-Barrier/Vol Sizing &amp; 5paisa live orders
+│   ├── auto_trader.py          # Stdin/stdout CLI and backwards-compatible exports
+│   ├── trading_pricing.py      # Option pricing, expiry, and contract metadata
+│   ├── trading_market_data.py  # Market snapshots and 5paisa market-data helpers
+│   ├── trading_strategy.py     # Regime, meta-label, news, and risk-sizing logic
+│   ├── trading_options.py      # Contract analysis and defined-risk spreads
+│   ├── trading_decision.py     # Signal evaluation and strategy orchestration
+│   ├── trading_orders.py       # Quotes, order execution, and learning actions
 │   ├── broker_5paisa.py        # Read-only 5paisa OpenAPI adapter (candles + option chain)
 │   ├── data_loader.py          # Demo, Yahoo Finance, nifty50_cache &amp; CSV loaders
 │   ├── levels.py               # Classic/Camarilla/Fib pivots, swings, EMAs, ATR &amp; confluence zones

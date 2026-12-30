@@ -40,10 +40,11 @@ A local desktop decision-support workbench for **stocks, Nifty 50, Bank Nifty, a
    - Clicking any row in the **News & Nifty 50** scanner loads that stock from local cache (`nifty50_cache`)
 
 6. **Walk-Forward ML & Backtesting Engine** ([`engine/ml_backtest.py`](engine/ml_backtest.py))
-   - Strictly causal features with purged **walk-forward `TimeSeriesSplit`** (zero shuffling / look-ahead leakage)
+   - Chronological walk-forward validation purges each model's full forward-label horizon; folds with too little post-purge training data are skipped, including in the triple-barrier meta-model
    - Compares **Logistic Regression**, **Random Forest**, and **Gradient Boosting** (+ equal-weight 3-Model Ensemble)
    - Separate **Next Resistance Touch Probability** model (probability future High touches Daily Pivot `R1` within the horizon)
    - Non-overlapping out-of-sample backtest with transaction cost/slippage deduction (bps), equity curve vs. Buy & Hold, Sharpe ratio, max drawdown, profit factor, win rate, feature importance, and low-confidence warnings (e.g., when AUC is near 0.50)
+   - When the optional news filter is enabled, unavailable or demo-only news blocks the signal rather than passing it through
 
 **Dashboard Tabs (`http://localhost:3050`):**
 - **Levels & Confluence** — Candlestick chart with hover crosshair, EMA 20/50, R1/R2/S1/S2 overlays, Signal Synthesis (4 votes), ATR range, and Pivot/Fibonacci matrix
@@ -220,6 +221,14 @@ MarketScope-Next/
 │   ├── news_sentiment.py      # VADER + TextBlob + lexicon (+ optional FinBERT)
 │   ├── nifty50_downloader.py  # All 50 Nifty constituents yfinance bulk downloader
 │   ├── ml_backtest.py         # Walk-forward ML direction, R1 touch, backtester
+│   ├── walk_forward.py        # Shared purged chronological fold generator
+│   ├── auto_trader.py         # Stdin/stdout CLI and backwards-compatible exports
+│   ├── trading_pricing.py     # Option pricing, expiry, and contract metadata
+│   ├── trading_market_data.py # Market snapshots and 5paisa market-data helpers
+│   ├── trading_strategy.py    # Regime, meta-label, news, and risk-sizing logic
+│   ├── trading_options.py     # Contract analysis and defined-risk spreads
+│   ├── trading_decision.py    # Signal evaluation and strategy orchestration
+│   ├── trading_orders.py      # Quotes, order execution, and learning actions
 │   └── requirements.txt
 ├── server/
 │   └── index.js               # Cross-platform Express server & Python bridge
@@ -247,6 +256,8 @@ MarketScope-Next/
 ## Subscriptions (Razorpay), User Accounts & Paper Testing
 
 MarketScope now includes self-hosted user accounts (SQLite via pure-WASM `sql.js` — zero native C++ build tools required), subscription plans powered by **Razorpay**, an **AES-256-GCM encrypted per-user broker vault**, and an **automated CE/PE options execution engine** ([`engine/auto_trader.py`](engine/auto_trader.py)).
+
+Signal evaluation also returns a `strategy_candidates.vwap_reversion` shadow result when 5m data is available. It only considers RANGE_BOUND sessions with a confirmed VWAP/TWAP stretch and reversal, skips confirmed trend days, and does not change the main action or place orders.
 
 ### Subscription Tiers
 | Plan | Price | Included Features |

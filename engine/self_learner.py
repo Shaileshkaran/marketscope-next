@@ -7,7 +7,7 @@ and falls back cleanly to pure-stdlib regularized logistic learning):
 
 1. Scheduled Walk-Forward Retraining + Champion vs. Challenger Gate:
    Trains a challenger model on a rolling chronological window using purged
-   TimeSeriesSplit validation. Only promotes the challenger over the active
+   purged chronological validation. Only promotes the challenger over the active
    champion when out-of-sample post-cost rank score improves cleanly.
 
 2. Trade-History Outcome Feedback Meta-Labeler:
@@ -178,7 +178,7 @@ def train_champion_challenger(
     engine_used = "unavailable"
     reason = ""
 
-    # Path A: Full sklearn walk-forward via engine.ml_backtest (reuses existing purged TimeSeriesSplit)
+    # Path A: Full sklearn walk-forward via engine.ml_backtest (reuses shared purged folds)
     try:
         import pandas as pd
         from engine.levels import compute_indicators

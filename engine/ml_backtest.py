@@ -11,11 +11,11 @@ import pandas as pd
 from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, brier_score_loss, precision_score, recall_score, roc_auc_score
-from sklearn.model_selection import TimeSeriesSplit
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 from engine.disk_cache import ml_cache_key, ohlcv_fingerprint, read_cache, write_cache
+from engine.walk_forward import purged_time_series_splits
 
 warnings.filterwarnings("ignore", category=FutureWarning)
 ML_CACHE_TTL_SEC = 21600
@@ -291,7 +291,24 @@ def run_ml_and_backtest(
 
     # Walk-forward CV (no shuffling!)
     n_splits = 5 if len(X_all) >= 220 else 3
-    tscv = TimeSeriesSplit(n_splits=n_splits)
+    folds = list(
+        purged_time_series_splits(
+            n_samples=len(X_all),
+            n_splits=n_splits,
+            purge_bars=horizon,
+            min_train_size=max(20, horizon + 10),
+        )
+    )
+    if not folds:
+        return {
+            "available": False,
+            "reason": "Not enough samples for a purged walk-forward validation fold.",
+        }
+    if any(len(np.unique(y_all[train_idx])) < 2 for train_idx, _ in folds):
+        return {
+            "available": False,
+            "reason": "Purged walk-forward training fold contains only one directional class.",
+        }
 
     model_defs = _make_models()
     model_results: list[dict[str, Any]] = []
@@ -305,11 +322,9 @@ def run_ml_and_backtest(
         oof_true = []
         oof_idx = []
 
-        for train_idx, test_idx in tscv.split(X_all):
-            # Purge horizon overlap at the train/test boundary
-            purged_train = train_idx[:-horizon] if len(train_idx) > horizon + 20 else train_idx
+        for train_idx, test_idx in folds:
             model = _make_models()[name]
-            model.fit(X_all.iloc[purged_train], y_all[purged_train])
+            model.fit(X_all.iloc[train_idx], y_all[train_idx])
             probs = model.predict_proba(X_all.iloc[test_idx])[:, 1]
             oof_probs.append(probs)
             oof_true.append(y_all[test_idx])
@@ -383,13 +398,22 @@ def run_ml_and_backtest(
     )
 
     # Secondary model: Probability of touching next R1 pivot within horizon
+    resistance_folds = [
+        (train_idx, test_idx)
+        for train_idx, test_idx in folds
+        if len(np.unique(y_res_all[train_idx])) >= 2
+    ]
+    if not resistance_folds:
+        return {
+            "available": False,
+            "reason": "Purged walk-forward folds do not contain both resistance-touch classes.",
+        }
     res_clf = GradientBoostingClassifier(n_estimators=100, max_depth=3, learning_rate=0.05, random_state=42)
     res_oof_probs = []
     res_oof_true = []
-    for train_idx, test_idx in tscv.split(X_all):
-        purged_train = train_idx[:-horizon] if len(train_idx) > horizon + 20 else train_idx
+    for train_idx, test_idx in resistance_folds:
         res_clf_fold = GradientBoostingClassifier(n_estimators=100, max_depth=3, learning_rate=0.05, random_state=42)
-        res_clf_fold.fit(X_all.iloc[purged_train], y_res_all[purged_train])
+        res_clf_fold.fit(X_all.iloc[train_idx], y_res_all[train_idx])
         res_oof_probs.append(res_clf_fold.predict_proba(X_all.iloc[test_idx])[:, 1])
         res_oof_true.append(y_res_all[test_idx])
     res_probs_cat = np.concatenate(res_oof_probs)

@@ -322,7 +322,7 @@
         <div class="brand-mark">MS</div>
         <div>
           <h1>auto_trader Engine — Flowcharts</h1>
-          <p>Offline architecture &amp; decision reference for <code>engine/auto_trader.py</code> &amp; <code>server/tradingService.js</code></p>
+          <p>Offline architecture reference for the <code>auto_trader.py</code> facade, focused engine modules, and <code>server/tradingService.js</code></p>
         </div>
       </div>
       <div class="header-actions">
@@ -587,7 +587,7 @@
           <h2>2. <code>auto_trader.py</code> Action Router</h2>
           <p>Single-shot CLI process receiving JSON over <code>stdin</code> so decrypted 5paisa credentials never appear in CLI args, env vars, or logs.</p>
         </div>
-        <span class="file-pill mono">engine/auto_trader.py:899</span>
+        <span class="file-pill mono">engine/auto_trader.py</span>
       </div>
       <div class="svg-wrap">
         <svg class="flow-svg" viewBox="0 0 1120 430" role="img" aria-label="auto_trader action router flowchart">
@@ -624,7 +624,7 @@
           <path d="M 936 372 C 958 372, 958 210, 976 210" fill="none" stroke="var(--error)" stroke-width="1.4" marker-end="url(#arr-rt)" />
 
           <!-- Input -->
-          <g class="node" data-tag="Input" data-title="stdin JSON Payload" data-detail="auto_trader.py:900 — Keeps decrypted per-user 5paisa secrets off process args, environment variables, and logs.">
+          <g class="node" data-tag="Input" data-title="stdin JSON Payload" data-detail="engine/auto_trader.py — Keeps decrypted per-user 5paisa secrets off process args, environment variables, and logs.">
             <rect x="28" y="160" width="230" height="100" rx="16" fill="var(--accent)" stroke="var(--primary)" stroke-width="1.8" />
             <text x="143" y="198" text-anchor="middle" class="title">stdin JSON Payload</text>
             <text x="143" y="217" text-anchor="middle" class="sub">{ action, config,</text>
@@ -632,7 +632,7 @@
           </g>
 
           <!-- Validate -->
-          <g class="node" data-tag="Validate" data-title="Parse JSON Payload" data-detail="auto_trader.py:901 — Rejects empty stdin or malformed JSON with ok=false and exit code 1.">
+          <g class="node" data-tag="Validate" data-title="Parse JSON Payload" data-detail="engine/auto_trader.py — Rejects empty stdin or malformed JSON with ok=false and exit code 1.">
             <rect x="298" y="166" width="162" height="88" rx="12" fill="var(--warning-bg)" stroke="var(--warning)" stroke-width="1.6" />
             <text x="379" y="205" text-anchor="middle" class="title">Valid JSON?</text>
             <text x="379" y="223" text-anchor="middle" class="sub">Non-empty &amp; parsed</text>
@@ -644,7 +644,7 @@
           </g>
 
           <!-- Dispatcher -->
-          <g class="node" data-tag="Router" data-title="stdout Redirect &amp; Action Dispatch" data-detail="auto_trader.py:913 — Uses contextlib.redirect_stdout(sys.stderr) so library logs never corrupt the final single-line JSON output.">
+          <g class="node" data-tag="Router" data-title="stdout Redirect &amp; Action Dispatch" data-detail="engine/auto_trader.py — Uses contextlib.redirect_stdout(sys.stderr) so library logs never corrupt the final single-line JSON output.">
             <rect x="498" y="160" width="124" height="100" rx="12" fill="var(--purple-bg)" stroke="var(--purple)" stroke-width="1.6" />
             <text x="560" y="198" text-anchor="middle" class="title">action</text>
             <text x="560" y="216" text-anchor="middle" class="sub">stdout → stderr</text>
@@ -652,44 +652,44 @@
           </g>
 
           <!-- 7 action targets -->
-          <g class="node" data-tag="evaluate" data-title="evaluate_signal(payload)" data-detail="auto_trader.py:458 — Runs snapshot, smoothed resistance, ATR thresholds, 6-tier signal cascade, news gate, option-type filter, and contract selection.">
+          <g class="node" data-tag="evaluate" data-title="evaluate_signal(payload)" data-detail="engine/trading_decision.py — Runs snapshot, smoothed resistance, ATR thresholds, 6-tier signal cascade, news gate, option-type filter, and contract selection.">
             <rect x="670" y="26" width="266" height="44" rx="10" fill="var(--accent)" stroke="var(--primary)" stroke-width="1.5" />
             <text x="803" y="46" text-anchor="middle" class="title">evaluate → evaluate_signal()</text>
             <text x="803" y="61" text-anchor="middle" class="sub">BUY_CE / BUY_PE / HOLD + contract</text>
           </g>
-          <g class="node" data-tag="list_contracts" data-title="list_contracts(payload)" data-detail="auto_trader.py:803 — Returns nearest 4 weekly expiries and ATM ± 7 strikes with CE/PE LTP, IV, OI, and moneyness.">
+          <g class="node" data-tag="list_contracts" data-title="list_contracts(payload)" data-detail="engine/trading_orders.py — Returns nearest 4 weekly expiries and ATM ± 7 strikes with CE/PE LTP, IV, OI, and moneyness.">
             <rect x="670" y="80" width="266" height="44" rx="10" fill="var(--teal-bg)" stroke="var(--teal)" stroke-width="1.5" />
             <text x="803" y="100" text-anchor="middle" class="title">list_contracts()</text>
             <text x="803" y="115" text-anchor="middle" class="sub">4 weekly expiries, ATM ± 7 strikes</text>
           </g>
-          <g class="node" data-tag="quote" data-title="quote_option(payload)" data-detail="auto_trader.py:672 — Computes Black-Scholes-Merton theoretical option premium floored at intrinsic + ₹0.50.">
+          <g class="node" data-tag="quote" data-title="quote_option(payload)" data-detail="engine/trading_orders.py — Computes Black-Scholes-Merton theoretical option premium floored at intrinsic + ₹0.50.">
             <rect x="670" y="134" width="266" height="44" rx="10" fill="var(--teal-bg)" stroke="var(--teal)" stroke-width="1.5" />
             <text x="803" y="154" text-anchor="middle" class="title">quote → quote_option()</text>
             <text x="803" y="169" text-anchor="middle" class="sub">Black-Scholes-Merton LTP</text>
           </g>
-          <g class="node" data-tag="open_order" data-title="execute_order(side='BUY')" data-detail="auto_trader.py:691 — Enters option position in Paper (8 bps slippage) or Live 5paisa mode.">
+          <g class="node" data-tag="open_order" data-title="execute_order(side='BUY')" data-detail="engine/trading_orders.py — Enters option position in Paper (8 bps slippage) or Live 5paisa mode.">
             <rect x="670" y="188" width="266" height="44" rx="10" fill="var(--success-bg)" stroke="var(--success)" stroke-width="1.5" />
             <text x="803" y="208" text-anchor="middle" class="title">open_order → BUY</text>
             <text x="803" y="223" text-anchor="middle" class="sub">Paper sim or 5paisa place_order</text>
           </g>
-          <g class="node" data-tag="close_order" data-title="execute_order(side='SELL')" data-detail="auto_trader.py:691 — Exits open option position in Paper (8 bps slippage) or Live 5paisa mode.">
+          <g class="node" data-tag="close_order" data-title="execute_order(side='SELL')" data-detail="engine/trading_orders.py — Exits open option position in Paper (8 bps slippage) or Live 5paisa mode.">
             <rect x="670" y="242" width="266" height="44" rx="10" fill="var(--warning-bg)" stroke="var(--warning)" stroke-width="1.5" />
             <text x="803" y="262" text-anchor="middle" class="title">close_order → SELL</text>
             <text x="803" y="277" text-anchor="middle" class="sub">Paper sim or 5paisa place_order</text>
           </g>
-          <g class="node" data-tag="test_broker" data-title="test_broker(payload)" data-detail="auto_trader.py:768 — Initializes FivePaisaClient and runs jwt_validate(); returns boolean status only, never echoes secrets.">
+          <g class="node" data-tag="test_broker" data-title="test_broker(payload)" data-detail="engine/trading_orders.py — Initializes FivePaisaClient and runs jwt_validate(); returns boolean status only, never echoes secrets.">
             <rect x="670" y="296" width="266" height="44" rx="10" fill="var(--purple-bg)" stroke="var(--purple)" stroke-width="1.5" />
             <text x="803" y="316" text-anchor="middle" class="title">test_broker()</text>
             <text x="803" y="331" text-anchor="middle" class="sub">5paisa session &amp; JWT check</text>
           </g>
-          <g class="node" data-tag="Fallback" data-title="Unknown Action" data-detail="auto_trader.py:927 — Returns { ok: false, error: 'Unknown action: ...' }.">
+          <g class="node" data-tag="Fallback" data-title="Unknown Action" data-detail="engine/auto_trader.py — Returns { ok: false, error: 'Unknown action: ...' }.">
             <rect x="670" y="350" width="266" height="44" rx="10" fill="var(--error-bg)" stroke="var(--error)" stroke-width="1.5" />
             <text x="803" y="370" text-anchor="middle" class="title">other → Unknown action</text>
             <text x="803" y="385" text-anchor="middle" class="sub">ok=false error JSON</text>
           </g>
 
           <!-- Output -->
-          <g class="node" data-tag="Output" data-title="Single JSON Response" data-detail="auto_trader.py:928 — Prints exactly one serialized JSON document to stdout for tradingService.js to parse.">
+          <g class="node" data-tag="Output" data-title="Single JSON Response" data-detail="engine/auto_trader.py — Prints exactly one serialized JSON document to stdout for tradingService.js to parse.">
             <rect x="978" y="160" width="118" height="100" rx="16" fill="var(--success-bg)" stroke="var(--success)" stroke-width="1.8" />
             <text x="1037" y="205" text-anchor="middle" class="title">stdout</text>
             <text x="1037" y="223" text-anchor="middle" class="sub">Single JSON</text>
@@ -741,36 +741,36 @@
           <rect x="40" y="18" width="1040" height="94" rx="14" fill="var(--secondary)" fill-opacity="0.55" stroke="var(--border)" stroke-width="1.4" stroke-dasharray="6 4" />
           <text x="60" y="38" class="group-title">Market Snapshot Source (gracefully falls back to stdlib simulation on missing deps or error)</text>
 
-          <g class="node" data-tag="Snapshot" data-title="_stdlib_market_snapshot()" data-detail="auto_trader.py:173 — Used when override_spot is supplied, engine.analyze cannot be imported, or live/5paisa snapshot throws.">
+          <g class="node" data-tag="Snapshot" data-title="_stdlib_market_snapshot()" data-detail="engine/trading_market_data.py — Used when override_spot is supplied, engine.analyze cannot be imported, or live/5paisa snapshot throws.">
             <rect x="60" y="48" width="305" height="50" rx="10" fill="var(--teal-bg)" stroke="var(--teal)" stroke-width="1.5" />
             <text x="212" y="70" text-anchor="middle" class="title">override_spot / Fallback</text>
             <text x="212" y="86" text-anchor="middle" class="sub">_stdlib_market_snapshot()</text>
           </g>
-          <g class="node" data-tag="Live 5P" data-title="_snapshot_from_user_5paisa()" data-detail="auto_trader.py:337 — Fetches 180d 1D historical bars from user's authenticated 5paisa session and runs compute_indicators + analyze_levels.">
+          <g class="node" data-tag="Live 5P" data-title="_snapshot_from_user_5paisa()" data-detail="engine/trading_market_data.py — Fetches 180d 1D historical bars from user's authenticated 5paisa session and runs compute_indicators + analyze_levels.">
             <rect x="402" y="48" width="316" height="50" rx="10" fill="var(--purple-bg)" stroke="var(--purple)" stroke-width="1.5" />
             <text x="560" y="70" text-anchor="middle" class="title">source=5paisa + creds</text>
             <text x="560" y="86" text-anchor="middle" class="sub">_snapshot_from_user_5paisa()</text>
           </g>
-          <g class="node" data-tag="Full Engine" data-title="engine.analyze.run_analysis()" data-detail="auto_trader.py:253 — Runs full MarketScope technicals, S/R confluence zones, and option chain analysis (sample / live / nifty50_cache).">
+          <g class="node" data-tag="Full Engine" data-title="engine.analyze.run_analysis()" data-detail="engine/trading_market_data.py — Runs full MarketScope technicals, S/R confluence zones, and option chain analysis (sample / live / nifty50_cache).">
             <rect x="755" y="48" width="305" height="50" rx="10" fill="var(--accent)" stroke="var(--primary)" stroke-width="1.5" />
             <text x="907" y="70" text-anchor="middle" class="title">sample / live / cache</text>
             <text x="907" y="86" text-anchor="middle" class="sub">analyze_mod.run_analysis()</text>
           </g>
 
           <!-- 2. Smoothing & Thresholds -->
-          <g class="node" data-tag="Smoothing" data-title="Smoothed Resistance Tracking" data-detail="auto_trader.py:492 — Blends 0.7 × raw_res + 0.3 × prev_res if previous resistance is within 15% of current spot/level.">
+          <g class="node" data-tag="Smoothing" data-title="Smoothed Resistance Tracking" data-detail="engine/trading_decision.py — Blends 0.7 × raw_res + 0.3 × prev_res if previous resistance is within 15% of current spot/level.">
             <rect x="90" y="138" width="450" height="54" rx="12" fill="var(--accent)" stroke="var(--primary)" stroke-width="1.6" />
             <text x="315" y="161" text-anchor="middle" class="title">Smooth Resistance</text>
             <text x="315" y="178" text-anchor="middle" class="sub">0.7 × fresh + 0.3 × prior (reset if shift &gt; 15%)</text>
           </g>
-          <g class="node" data-tag="Thresholds" data-title="Dynamic ATR or Static Thresholds" data-detail="auto_trader.py:418 — If use_dynamic_thresholds is true, scales bo_buf (0.10×ATR), rej_drop (0.22×ATR), and test_band (0.18×ATR) with safety clamps.">
+          <g class="node" data-tag="Thresholds" data-title="Dynamic ATR or Static Thresholds" data-detail="engine/trading_strategy.py — If use_dynamic_thresholds is true, scales bo_buf (0.10×ATR), rej_drop (0.22×ATR), and test_band (0.18×ATR) with safety clamps.">
             <rect x="580" y="138" width="450" height="54" rx="12" fill="var(--accent)" stroke="var(--primary)" stroke-width="1.6" />
             <text x="805" y="161" text-anchor="middle" class="title">ATR Dynamic / Static Thresholds</text>
             <text x="805" y="178" text-anchor="middle" class="sub">bo_buf_pts • rej_drop_pts • test_band_pts</text>
           </g>
 
           <!-- 3. Latch & Direction -->
-          <g class="node" data-tag="Direction" data-title="Latch &amp; Direction Classification" data-detail="auto_trader.py:512 — Latches tested_resistance once spot &gt;= smoothed_res - test_band_pts. Classifies BULLISH / BEARISH / FLAT using slope_thresh=0.15% and min_signal_score.">
+          <g class="node" data-tag="Direction" data-title="Latch &amp; Direction Classification" data-detail="engine/trading_decision.py — Latches tested_resistance once spot &gt;= smoothed_res - test_band_pts. Classifies BULLISH / BEARISH / FLAT using slope_thresh=0.15% and min_signal_score.">
             <rect x="140" y="220" width="840" height="54" rx="12" fill="var(--warning-bg)" stroke="var(--warning)" stroke-width="1.6" />
             <text x="560" y="243" text-anchor="middle" class="title">Latch tested_resistance &amp; Classify Direction (0.15% slope + min_signal_score)</text>
             <text x="560" y="260" text-anchor="middle" class="sub">BULLISH • BEARISH • FLAT   |   Compute breakout_triggered, rejection_triggered, near_resistance, near_support</text>
@@ -781,7 +781,7 @@
           <text x="60" y="322" class="group-title">6-Tier Signal Priority Cascade (first matching rule wins)</text>
 
           <!-- R1 -->
-          <g class="node" data-tag="Rule 1" data-title="BREAKOUT → BUY_CE" data-detail="auto_trader.py:538 — Fires when strategy allows CE, direction is BULLISH, and spot &gt;= smoothed_res + bo_buf_pts.">
+          <g class="node" data-tag="Rule 1" data-title="BREAKOUT → BUY_CE" data-detail="engine/trading_decision.py — Fires when strategy allows CE, direction is BULLISH, and spot &gt;= smoothed_res + bo_buf_pts.">
             <rect x="60" y="336" width="1000" height="40" rx="9" fill="var(--card)" stroke="var(--success)" stroke-width="1.4" />
             <rect x="72" y="344" width="44" height="24" rx="6" fill="var(--success)" />
             <text x="94" y="360" text-anchor="middle" class="badge-text">R1</text>
@@ -791,7 +791,7 @@
           </g>
 
           <!-- R2 -->
-          <g class="node" data-tag="Rule 2" data-title="REJECTION → BUY_PE" data-detail="auto_trader.py:543 — Fires when strategy allows PE, direction is BEARISH or FLAT, tested_resistance is True, and spot &lt;= smoothed_res - rej_drop_pts.">
+          <g class="node" data-tag="Rule 2" data-title="REJECTION → BUY_PE" data-detail="engine/trading_decision.py — Fires when strategy allows PE, direction is BEARISH or FLAT, tested_resistance is True, and spot &lt;= smoothed_res - rej_drop_pts.">
             <rect x="60" y="384" width="1000" height="40" rx="9" fill="var(--card)" stroke="var(--error)" stroke-width="1.4" />
             <rect x="72" y="392" width="44" height="24" rx="6" fill="var(--error)" />
             <text x="94" y="408" text-anchor="middle" class="badge-text">R2</text>
@@ -801,7 +801,7 @@
           </g>
 
           <!-- R3 -->
-          <g class="node" data-tag="Rule 3" data-title="TREND_CE → BUY_CE" data-detail="auto_trader.py:548 — Fires when strategy allows CE, BULLISH direction, not near resistance, and spot &gt;= prev_close.">
+          <g class="node" data-tag="Rule 3" data-title="TREND_CE → BUY_CE" data-detail="engine/trading_decision.py — Fires when strategy allows CE, BULLISH direction, not near resistance, and spot &gt;= prev_close.">
             <rect x="60" y="432" width="1000" height="40" rx="9" fill="var(--card)" stroke="var(--success)" stroke-width="1.4" />
             <rect x="72" y="440" width="44" height="24" rx="6" fill="var(--success)" />
             <text x="94" y="456" text-anchor="middle" class="badge-text">R3</text>
@@ -811,7 +811,7 @@
           </g>
 
           <!-- R4 -->
-          <g class="node" data-tag="Rule 4" data-title="TREND_PE → BUY_PE" data-detail="auto_trader.py:553 — Fires when strategy allows PE, BEARISH direction, not near support, and spot &lt; prev_close.">
+          <g class="node" data-tag="Rule 4" data-title="TREND_PE → BUY_PE" data-detail="engine/trading_decision.py — Fires when strategy allows PE, BEARISH direction, not near support, and spot &lt; prev_close.">
             <rect x="60" y="480" width="1000" height="40" rx="9" fill="var(--card)" stroke="var(--error)" stroke-width="1.4" />
             <rect x="72" y="488" width="44" height="24" rx="6" fill="var(--error)" />
             <text x="94" y="504" text-anchor="middle" class="badge-text">R4</text>
@@ -821,7 +821,7 @@
           </g>
 
           <!-- R5 -->
-          <g class="node" data-tag="Rule 5" data-title="BREAKDOWN → BUY_PE" data-detail="auto_trader.py:558 — Fires when strategy allows PE, spot &lt; support - bo_buf_pts, and trend_score &lt;= -1.">
+          <g class="node" data-tag="Rule 5" data-title="BREAKDOWN → BUY_PE" data-detail="engine/trading_decision.py — Fires when strategy allows PE, spot &lt; support - bo_buf_pts, and trend_score &lt;= -1.">
             <rect x="60" y="528" width="1000" height="40" rx="9" fill="var(--card)" stroke="var(--error)" stroke-width="1.4" />
             <rect x="72" y="536" width="44" height="24" rx="6" fill="var(--error)" />
             <text x="94" y="552" text-anchor="middle" class="badge-text">R5</text>
@@ -831,7 +831,7 @@
           </g>
 
           <!-- R6 -->
-          <g class="node" data-tag="Rule 6" data-title="SUPPORT_BOUNCE → BUY_CE" data-detail="auto_trader.py:563 — Fires when strategy allows CE, near_support is True, change_pct &gt;= -0.05%, and RSI &lt;= 44.">
+          <g class="node" data-tag="Rule 6" data-title="SUPPORT_BOUNCE → BUY_CE" data-detail="engine/trading_decision.py — Fires when strategy allows CE, near_support is True, change_pct &gt;= -0.05%, and RSI &lt;= 44.">
             <rect x="60" y="576" width="1000" height="40" rx="9" fill="var(--card)" stroke="var(--success)" stroke-width="1.4" />
             <rect x="72" y="584" width="44" height="24" rx="6" fill="var(--success)" />
             <text x="94" y="600" text-anchor="middle" class="badge-text">R6</text>
@@ -844,48 +844,48 @@
           <rect x="40" y="660" width="1040" height="98" rx="14" fill="var(--purple-bg)" fill-opacity="0.45" stroke="var(--purple)" stroke-width="1.4" stroke-dasharray="6 4" />
           <text x="60" y="680" class="group-title">Quant &amp; ML Strategy Filters (individually selectable or via ML_META_STRATEGY preset)</text>
 
-          <g class="node" data-tag="Regime Gate" data-title="Market Regime Filter (Strategy 1)" data-detail="auto_trader.py:482 — Classifies TRENDING_BULL, TRENDING_BEAR, RANGE_BOUND, or HIGH_VOL_SHOCK. Blocks breakouts in chop, counter-trend trades, and pauses in shocks (REGIME_BLOCKED).">
+          <g class="node" data-tag="Regime Gate" data-title="Market Regime Filter (Strategy 1)" data-detail="engine/trading_strategy.py — Classifies TRENDING_BULL, TRENDING_BEAR, RANGE_BOUND, or HIGH_VOL_SHOCK. Blocks breakouts in chop, counter-trend trades, and pauses in shocks (REGIME_BLOCKED).">
             <rect x="60" y="690" width="318" height="54" rx="10" fill="var(--warning-bg)" stroke="var(--warning)" stroke-width="1.6" />
             <text x="219" y="713" text-anchor="middle" class="title">1. Market Regime Filter</text>
             <text x="219" y="730" text-anchor="middle" class="sub">Bull / Bear / Range / Shock → REGIME_BLOCKED</text>
           </g>
-          <g class="node" data-tag="Triple-Barrier" data-title="Triple-Barrier Targets (Strategy 3)" data-detail="auto_trader.py:554 — Frames Take-Profit, Stop-Loss, and vertical Time-Stop barriers (tb_horizon_bars × 15m). Feeds meta-labeler labels &amp; triggers TIME_STOP exits.">
+          <g class="node" data-tag="Triple-Barrier" data-title="Triple-Barrier Targets (Strategy 3)" data-detail="engine/trading_strategy.py — Frames Take-Profit, Stop-Loss, and vertical Time-Stop barriers (tb_horizon_bars × 15m). Feeds meta-labeler labels &amp; triggers TIME_STOP exits.">
             <rect x="402" y="690" width="314" height="54" rx="10" fill="var(--teal-bg)" stroke="var(--teal)" stroke-width="1.6" />
             <text x="559" y="713" text-anchor="middle" class="title">3. Triple-Barrier Targets</text>
             <text x="559" y="730" text-anchor="middle" class="sub">TP / SL / Time-Stop (horizon × 15m)</text>
           </g>
-          <g class="node" data-tag="Meta-Label" data-title="ML Meta-Labeling Filter (Strategy 2)" data-detail="auto_trader.py:726 — Walk-forward sklearn GB/LogReg on triple-barrier labels (when installed) or calibrated stdlib logistic fallback. Blocks entries below meta_min_prob (META_FILTERED).">
+          <g class="node" data-tag="Meta-Label" data-title="ML Meta-Labeling Filter (Strategy 2)" data-detail="engine/trading_strategy.py — Walk-forward sklearn GB/LogReg on triple-barrier labels (when installed) or calibrated stdlib logistic fallback. Blocks entries below meta_min_prob (META_FILTERED).">
             <rect x="740" y="690" width="320" height="54" rx="10" fill="var(--purple-bg)" stroke="var(--purple)" stroke-width="1.6" />
             <text x="900" y="713" text-anchor="middle" class="title">2. ML Meta-Labeling Filter</text>
             <text x="900" y="730" text-anchor="middle" class="sub">win_prob &lt; meta_min_prob → META_FILTERED</text>
           </g>
 
           <!-- 6. Post-signal gates -->
-          <g class="node" data-tag="Default" data-title="No Rule Matched → HOLD" data-detail="auto_trader.py:1004 — Keeps recommended_action=HOLD and signal_kind=NONE when none of R1–R6 trigger.">
+          <g class="node" data-tag="Default" data-title="No Rule Matched → HOLD" data-detail="engine/trading_decision.py — Keeps recommended_action=HOLD and signal_kind=NONE when none of R1–R6 trigger.">
             <rect x="60" y="784" width="305" height="58" rx="12" fill="var(--secondary)" stroke="var(--border)" stroke-width="1.5" />
             <text x="212" y="809" text-anchor="middle" class="title">Default: HOLD (NONE)</text>
             <text x="212" y="826" text-anchor="middle" class="sub">When no R1–R6 rule matches</text>
           </g>
-          <g class="node" data-tag="News Gate" data-title="Optional News Sentiment Gate" data-detail="auto_trader.py:448 — Blocks trade (NEWS_BLOCKED) on sentiment spike (count &gt;= 8 &amp; |score| &gt;= 0.45) or counter-news (CE vs BEAR, PE vs BULL).">
+          <g class="node" data-tag="News Gate" data-title="Optional News Sentiment Gate" data-detail="engine/trading_strategy.py — Blocks trade (NEWS_BLOCKED) on sentiment spike (count &gt;= 8 &amp; |score| &gt;= 0.45) or counter-news (CE vs BEAR, PE vs BULL).">
             <rect x="405" y="784" width="310" height="58" rx="12" fill="var(--warning-bg)" stroke="var(--warning)" stroke-width="1.6" />
             <text x="560" y="809" text-anchor="middle" class="title">Optional News Gate</text>
             <text x="560" y="826" text-anchor="middle" class="sub">Spike or counter-news → NEWS_BLOCKED</text>
           </g>
-          <g class="node" data-tag="Type Filter" data-title="Explicit option_type Restriction" data-detail="auto_trader.py:1091 — If user locked option_type to CE or PE and signal favors the opposite side, sets HOLD (allowed_by_selection=false).">
+          <g class="node" data-tag="Type Filter" data-title="Explicit option_type Restriction" data-detail="engine/trading_decision.py — If user locked option_type to CE or PE and signal favors the opposite side, sets HOLD (allowed_by_selection=false).">
             <rect x="750" y="784" width="310" height="58" rx="12" fill="var(--warning-bg)" stroke="var(--warning)" stroke-width="1.6" />
             <text x="905" y="809" text-anchor="middle" class="title">Option-Type Filter</text>
             <text x="905" y="826" text-anchor="middle" class="sub">Locked CE/PE mismatch → HOLD</text>
           </g>
 
           <!-- 7. Contract Selection -->
-          <g class="node" data-tag="Contract" data-title="Strike, Expiry &amp; Black-Scholes Price" data-detail="auto_trader.py:1097 — Uses selected_strike or ATM/ITM1/OTM1/OTM2, selected_expiry or next Wed (BankNifty)/Thu, prices with Black-Scholes-Merton (overridden by live option_chain LTP if &gt; 0).">
+          <g class="node" data-tag="Contract" data-title="Strike, Expiry &amp; Black-Scholes Price" data-detail="engine/trading_decision.py — Uses selected_strike or ATM/ITM1/OTM1/OTM2 and selected_expiry; option-chain analysis is in engine/trading_options.py and BSM pricing in engine/trading_pricing.py.">
             <rect x="140" y="870" width="840" height="56" rx="12" fill="var(--teal-bg)" stroke="var(--teal)" stroke-width="1.6" />
             <text x="560" y="894" text-anchor="middle" class="title">Contract Selection &amp; Option Pricing (Strike + Weekly Expiry + BSM/LTP)</text>
             <text x="560" y="911" text-anchor="middle" class="sub">selected_strike or ATM/ITM1/OTM1/OTM2  •  selected_expiry or Wed/Thu  •  chain LTP override</text>
           </g>
 
           <!-- 8. Vol-Aware Sizing & Dynamic Stops -->
-          <g class="node" data-tag="Vol Sizing" data-title="Volatility-Aware Sizing &amp; Dynamic Stops (Strategy 4)" data-detail="auto_trader.py:835 — Scales lot count inversely with ATR/IV volatility and meta confidence (never exceeds max lots), and adapts SL/TGT while preserving R:R &gt;= 1.35.">
+          <g class="node" data-tag="Vol Sizing" data-title="Volatility-Aware Sizing &amp; Dynamic Stops (Strategy 4)" data-detail="engine/trading_strategy.py — Scales lot count inversely with ATR/IV volatility and meta confidence (never exceeds max lots), and adapts SL/TGT while preserving R:R &gt;= 1.35.">
             <rect x="140" y="954" width="840" height="56" rx="12" fill="var(--accent)" stroke="var(--primary)" stroke-width="1.6" />
             <text x="560" y="978" text-anchor="middle" class="title">4. Volatility-Aware Sizing &amp; Dynamic Stops</text>
             <text x="560" y="995" text-anchor="middle" class="sub">Inverse-vol × confidence lots (1..max)  •  Risk % equity budget  •  Dynamic SL/TGT</text>
@@ -912,7 +912,7 @@
           <h2>4. Order Execution (Paper vs. Live 5paisa)</h2>
           <p>Handles both <code>open_order</code> (<code>BUY</code>) and <code>close_order</code> (<code>SELL</code>) with identical fee estimation and per-user broker isolation.</p>
         </div>
-        <span class="file-pill mono">engine/auto_trader.py:691</span>
+        <span class="file-pill mono">engine/auto_trader.py</span>
       </div>
       <div class="svg-wrap">
         <svg class="flow-svg" viewBox="0 0 1120 600" role="img" aria-label="Order execution flowchart">
@@ -955,7 +955,7 @@
           <line x1="888" y1="534" x2="914" y2="534" stroke="var(--error)" stroke-width="1.5" marker-end="url(#arr-od-red)" />
 
           <!-- Entry node -->
-          <g class="node" data-tag="Entry" data-title="execute_order(payload, side)" data-detail="auto_trader.py:691 — Shared entry point for open_order (BUY) and close_order (SELL).">
+          <g class="node" data-tag="Entry" data-title="execute_order(payload, side)" data-detail="engine/trading_orders.py — Shared entry point for open_order (BUY) and close_order (SELL).">
             <rect x="370" y="22" width="380" height="52" rx="26" fill="var(--accent)" stroke="var(--primary)" stroke-width="1.8" />
             <text x="560" y="45" text-anchor="middle" class="title">execute_order(payload, side)</text>
             <text x="560" y="61" text-anchor="middle" class="sub">side = BUY (open_order) or SELL (close_order)</text>
@@ -966,17 +966,17 @@
           </g>
 
           <!-- Paper nodes -->
-          <g class="node" data-tag="Slippage" data-title="Apply 8 bps Slippage" data-detail="auto_trader.py:702 — Adds 0.08% on BUY fills and subtracts 0.08% on SELL fills, floored at ₹0.50.">
+          <g class="node" data-tag="Slippage" data-title="Apply 8 bps Slippage" data-detail="engine/trading_orders.py — Adds 0.08% on BUY fills and subtracts 0.08% on SELL fills, floored at ₹0.50.">
             <rect x="86" y="236" width="368" height="56" rx="12" fill="var(--card)" stroke="var(--teal)" stroke-width="1.5" />
             <text x="270" y="260" text-anchor="middle" class="title">Apply 8 bps Slippage</text>
             <text x="270" y="277" text-anchor="middle" class="sub">BUY: price × 1.0008 • SELL: price × 0.9992 (floor ₹0.50)</text>
           </g>
-          <g class="node" data-tag="Fees" data-title="estimate_fees(fill, quantity)" data-detail="auto_trader.py:165 — Models ₹20 flat brokerage + 0.08% turnover tax (exchange/STT/GST estimate).">
+          <g class="node" data-tag="Fees" data-title="estimate_fees(fill, quantity)" data-detail="engine/trading_pricing.py — Models ₹20 flat brokerage + 0.08% turnover tax (exchange/STT/GST estimate).">
             <rect x="86" y="324" width="368" height="54" rx="12" fill="var(--card)" stroke="var(--teal)" stroke-width="1.5" />
             <text x="270" y="347" text-anchor="middle" class="title">estimate_fees(fill, quantity)</text>
             <text x="270" y="364" text-anchor="middle" class="sub">₹20 flat brokerage + 0.08% turnover taxes</text>
           </g>
-          <g class="node" data-tag="Order ID" data-title="Generate Synthetic Order ID" data-detail="auto_trader.py:710 — Uses PAPER-&lt;epoch_ms&gt; so paper trades are clearly separated from live broker orders.">
+          <g class="node" data-tag="Order ID" data-title="Generate Synthetic Order ID" data-detail="engine/trading_orders.py — Uses PAPER-&lt;epoch_ms&gt; so paper trades are clearly separated from live broker orders.">
             <rect x="86" y="410" width="368" height="54" rx="12" fill="var(--card)" stroke="var(--teal)" stroke-width="1.5" />
             <text x="270" y="433" text-anchor="middle" class="title">Generate Order ID</text>
             <text x="270" y="450" text-anchor="middle" class="sub">PAPER-&lt;timestamp_ms&gt;</text>
@@ -988,7 +988,7 @@
           </g>
 
           <!-- Live nodes -->
-          <g class="node" data-tag="Auth Check" data-title="Check Per-User Broker Credentials" data-detail="auto_trader.py:720 — Never reads global .env; requires decrypted per-user 5paisa creds passed on stdin.">
+          <g class="node" data-tag="Auth Check" data-title="Check Per-User Broker Credentials" data-detail="engine/trading_orders.py — Never reads global .env; requires decrypted per-user 5paisa creds passed on stdin.">
             <rect x="564" y="232" width="324" height="48" rx="11" fill="var(--warning-bg)" stroke="var(--warning)" stroke-width="1.5" />
             <text x="726" y="254" text-anchor="middle" class="title">broker_credentials linked?</text>
             <text x="726" y="269" text-anchor="middle" class="sub">Per-user encrypted vault only</text>
@@ -998,13 +998,13 @@
             <text x="988" y="260" text-anchor="middle" class="title">ok=false</text>
           </g>
 
-          <g class="node" data-tag="Session" data-title="_build_user_5paisa_client()" data-detail="auto_trader.py:287 — Authenticates via access_token first, then OAuth response_token, then PIN + TOTP secret.">
+          <g class="node" data-tag="Session" data-title="_build_user_5paisa_client()" data-detail="engine/trading_market_data.py — Authenticates via access_token first, then OAuth response_token, then PIN + TOTP secret.">
             <rect x="564" y="302" width="324" height="52" rx="11" fill="var(--purple-bg)" stroke="var(--purple)" stroke-width="1.5" />
             <text x="726" y="324" text-anchor="middle" class="title">_build_user_5paisa_client()</text>
             <text x="726" y="341" text-anchor="middle" class="sub">access_token → OAuth → PIN + TOTP</text>
           </g>
 
-          <g class="node" data-tag="Resolve" data-title="_resolve_option_scrip_5paisa()" data-detail="auto_trader.py:390 — Looks up nearest expiry option chain on 5paisa and matches closest strike + CPType.">
+          <g class="node" data-tag="Resolve" data-title="_resolve_option_scrip_5paisa()" data-detail="engine/trading_market_data.py — Looks up nearest expiry option chain on 5paisa and matches closest strike + CPType.">
             <rect x="564" y="376" width="324" height="50" rx="11" fill="var(--card)" stroke="var(--purple)" stroke-width="1.5" />
             <text x="726" y="398" text-anchor="middle" class="title">Resolve F&amp;O ScripCode</text>
             <text x="726" y="414" text-anchor="middle" class="sub">Nearest expiry option chain lookup</text>
@@ -1014,13 +1014,13 @@
             <text x="988" y="404" text-anchor="middle" class="title">No ScripCode</text>
           </g>
 
-          <g class="node" data-tag="Order" data-title="client.place_order()" data-detail="auto_trader.py:735 — Submits market intraday F&amp;O order: OrderType=B/S, Exchange=N, ExchangeType=D, Price=0, IsIntraday=True.">
+          <g class="node" data-tag="Order" data-title="client.place_order()" data-detail="engine/trading_orders.py — Submits market intraday F&amp;O order: OrderType=B/S, Exchange=N, ExchangeType=D, Price=0, IsIntraday=True.">
             <rect x="564" y="448" width="324" height="50" rx="11" fill="var(--purple-bg)" stroke="var(--purple)" stroke-width="1.5" />
             <text x="726" y="470" text-anchor="middle" class="title">client.place_order()</text>
             <text x="726" y="486" text-anchor="middle" class="sub">OrderType=B/S • N/D • Price=0 • Intraday</text>
           </g>
 
-          <g class="node" data-tag="Result" data-title="Verify body.Status == 0" data-detail="auto_trader.py:745 — Returns BrokerOrderID / ExchOrderID and status=SUBMITTED with estimated fees when Status is 0 or omitted.">
+          <g class="node" data-tag="Result" data-title="Verify body.Status == 0" data-detail="engine/trading_orders.py — Returns BrokerOrderID / ExchOrderID and status=SUBMITTED with estimated fees when Status is 0 or omitted.">
             <rect x="564" y="516" width="324" height="38" rx="11" fill="var(--success-bg)" stroke="var(--success)" stroke-width="1.8" />
             <text x="726" y="539" text-anchor="middle" class="title">Status == 0 → SUBMITTED + OrderID</text>
           </g>
