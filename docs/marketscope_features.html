@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MarketScope — Features Overview</title>
+  <style>
+    :root {
+      --background: #f4f6fa;
+      --card: #ffffff;
+      --foreground: #0f172a;
+      --muted-foreground: #475569;
+      --border: #dbe2ec;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --accent: #eff4ff;
+      --success: #059669;
+      --warning: #d97706;
+      --error: #dc2626;
+    }
+    [data-theme="dark"] {
+      --background: #0b1120;
+      --card: #111827;
+      --foreground: #f1f5f9;
+      --muted-foreground: #94a3b8;
+      --border: #1e293b;
+      --primary: #3b82f6;
+      --primary-foreground: #ffffff;
+      --accent: #172554;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --error: #f87171;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--background);
+      color: var(--foreground);
+      line-height: 1.55;
+      margin: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+    h1, h2, h3, p, ul { margin: 0; }
+    ul { list-style: none; padding: 0; }
+    a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; }
+
+    .filter-btn[aria-pressed="true"],
+    .plan-toggle[aria-pressed="true"] {
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .plan-toggle[aria-pressed="false"] {
+      background-color: transparent;
+      color: var(--foreground);
+      border: 1px solid transparent;
+    }
+    .theme-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.375rem;
+      padding: 0.5rem 1rem;
+      border-radius: 0.75rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background-color: var(--background);
+      color: var(--foreground);
+      cursor: pointer;
+    }
+    .theme-btn:hover { background-color: var(--accent); }
+
+    /* Layout & Utilities */
+    .min-h-screen { min-height: 100vh; }
+    .max-w-6xl { max-width: 72rem; }
+    .max-w-3xl { max-width: 48rem; }
+    .mx-auto { margin-left: auto; margin-right: auto; }
+    .w-2 { width: 0.5rem; }
+    .w-9 { width: 2.25rem; }
+    .w-12 { width: 3rem; }
+    .h-2 { height: 0.5rem; }
+    .h-9 { height: 2.25rem; }
+    .h-12 { height: 3rem; }
+    .shrink-0 { flex-shrink: 0; }
+    .flex-1 { flex: 1 1 0%; }
+    .flex { display: flex; }
+    .inline-flex { display: inline-flex; }
+    .inline-block { display: inline-block; }
+    .flex-col { flex-direction: column; }
+    .flex-wrap { flex-wrap: wrap; }
+    .items-center { align-items: center; }
+    .justify-between { justify-content: space-between; }
+    .justify-center { justify-content: center; }
+    .self-start { align-self: flex-start; }
+    .grid { display: grid; }
+    .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+    .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .gap-1\.5 { gap: 0.375rem; }
+    .gap-2 { gap: 0.5rem; }
+    .gap-2\.5 { gap: 0.625rem; }
+    .gap-3 { gap: 0.75rem; }
+    .gap-3\.5 { gap: 0.875rem; }
+    .gap-4 { gap: 1rem; }
+    .gap-5 { gap: 1.25rem; }
+    .gap-6 { gap: 1.5rem; }
+    .space-y-1\.5 > * + * { margin-top: 0.375rem; }
+    .space-y-2 > * + * { margin-top: 0.5rem; }
+    .space-y-2\.5 > * + * { margin-top: 0.625rem; }
+    .space-y-4 > * + * { margin-top: 1rem; }
+    .space-y-5 > * + * { margin-top: 1.25rem; }
+    .space-y-8 > * + * { margin-top: 2rem; }
+
+    /* Spacing */
+    .p-1 { padding: 0.25rem; }
+    .p-4 { padding: 1rem; }
+    .p-5 { padding: 1.25rem; }
+    .p-6 { padding: 1.5rem; }
+    .px-2 { padding-left: 0.5rem; padding-right: 0.5rem; }
+    .px-2\.5 { padding-left: 0.625rem; padding-right: 0.625rem; }
+    .px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
+    .px-3\.5 { padding-left: 0.875rem; padding-right: 0.875rem; }
+    .px-4 { padding-left: 1rem; padding-right: 1rem; }
+    .py-0\.5 { padding-top: 0.125rem; padding-bottom: 0.125rem; }
+    .py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+    .py-1\.5 { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+    .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+    .py-6 { padding-top: 1.5rem; padding-bottom: 1.5rem; }
+    .pt-1 { padding-top: 0.25rem; }
+    .pt-2 { padding-top: 0.5rem; }
+    .mt-0\.5 { margin-top: 0.125rem; }
+    .mt-1 { margin-top: 0.25rem; }
+    .mt-4 { margin-top: 1rem; }
+
+    /* Borders & Radius */
+    .border { border: 1px solid var(--border); }
+    .border-2 { border: 2px solid var(--border); }
+    .border-t { border-top: 1px solid var(--border); }
+    .border-\[var\(--border\)\] { border-color: var(--border); }
+    .border-\[var\(--primary\)\] { border-color: var(--primary); }
+    .border-\[var\(--success\)\] { border-color: var(--success); }
+    .rounded-lg { border-radius: 0.5rem; }
+    .rounded-xl { border-radius: 0.75rem; }
+    .rounded-2xl { border-radius: 1rem; }
+    .rounded-full { border-radius: 9999px; }
+
+    /* Colors */
+    .bg-\[var\(--background\)\] { background-color: var(--background); }
+    .bg-\[var\(--card\)\] { background-color: var(--card); }
+    .bg-\[var\(--primary\)\] { background-color: var(--primary); }
+    .bg-\[var\(--accent\)\] { background-color: var(--accent); }
+    .bg-\[var\(--success\)\] { background-color: var(--success); }
+    .text-\[var\(--foreground\)\] { color: var(--foreground); }
+    .text-\[var\(--muted-foreground\)\] { color: var(--muted-foreground); }
+    .text-\[var\(--primary\)\] { color: var(--primary); }
+    .text-\[var\(--primary-foreground\)\] { color: var(--primary-foreground); }
+    .text-\[var\(--success\)\] { color: var(--success); }
+    .text-\[var\(--warning\)\] { color: var(--warning); }
+    .text-\[var\(--error\)\] { color: var(--error); }
+
+    /* Typography */
+    .text-xs { font-size: 0.75rem; line-height: 1.15rem; }
+    .text-sm { font-size: 0.875rem; line-height: 1.35rem; }
+    .text-base { font-size: 1rem; line-height: 1.5rem; }
+    .text-lg { font-size: 1.125rem; line-height: 1.65rem; }
+    .text-xl { font-size: 1.25rem; line-height: 1.75rem; }
+    .text-2xl { font-size: 1.5rem; line-height: 2rem; }
+    .text-3xl { font-size: 1.875rem; line-height: 2.25rem; }
+    .font-normal { font-weight: 400; }
+    .font-medium { font-weight: 500; }
+    .font-semibold { font-weight: 600; }
+    .font-bold { font-weight: 700; }
+    .leading-relaxed { line-height: 1.625; }
+    .tracking-tight { letter-spacing: -0.025em; }
+    .tracking-wider { letter-spacing: 0.05em; }
+    .uppercase { text-transform: uppercase; }
+
+    /* Interactions */
+    .cursor-pointer { cursor: pointer; }
+    .transition { transition: background-color 150ms ease, color 150ms ease, opacity 150ms ease, border-color 150ms ease; }
+    .hover\:bg-\[var\(--accent\)\]:hover { background-color: var(--accent); }
+    .hover\:opacity-90:hover { opacity: 0.9; }
+    .plan-toggle { border: 1px solid transparent; }
+
+    /* Responsive */
+    @media (min-width: 640px) {
+      .sm\:flex-row { flex-direction: row; }
+      .sm\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .sm\:items-end { align-items: flex-end; }
+      .sm\:justify-between { justify-content: space-between; }
+      .sm\:p-7 { padding: 1.75rem; }
+      .sm\:p-8 { padding: 2rem; }
+      .sm\:px-6 { padding-left: 1.5rem; padding-right: 1.5rem; }
+      .sm\:py-10 { padding-top: 2.5rem; padding-bottom: 2.5rem; }
+      .sm\:text-2xl { font-size: 1.5rem; line-height: 2rem; }
+      .sm\:text-4xl { font-size: 2.25rem; line-height: 2.5rem; }
+      .sm\:text-base { font-size: 1rem; line-height: 1.5rem; }
+      .sm\:text-sm { font-size: 0.875rem; line-height: 1.35rem; }
+      .sm\:text-xs { font-size: 0.75rem; line-height: 1.15rem; }
+    }
+    @media (min-width: 768px) {
+      .md\:flex-row { flex-direction: row; }
+      .md\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .md\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .md\:items-end { align-items: flex-end; }
+      .md\:justify-between { justify-content: space-between; }
+    }
+    @media (min-width: 1024px) {
+      .lg\:flex-row { flex-direction: row; }
+      .lg\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .lg\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .lg\:items-center { align-items: center; }
+      .lg\:justify-between { justify-content: space-between; }
+      .lg\:p-10 { padding: 2.5rem; }
+      .lg\:px-8 { padding-left: 2rem; padding-right: 2rem; }
+      .lg\:w-72 { width: 18rem; }
+    }
+
+    @media print {
+      body { background: #ffffff !important; color: #111827 !important; font-size: 12px; }
+      .no-print { display: none !important; }
+      section, article, header, .feature-tile, .plan-card {
+        background: #ffffff !important;
+        color: #111827 !important;
+        border-color: #d1d5db !important;
+        box-shadow: none !important;
+        break-inside: avoid;
+      }
+      .feature-tile { display: block !important; }
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] min-h-screen antialiased">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-8">
+
+    <!-- Hero -->
+    <header class="rounded-2xl bg-[var(--card)] border border-[var(--border)] p-6 sm:p-8 lg:p-10">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+        <div class="space-y-4 max-w-3xl">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-[var(--accent)] text-[var(--foreground)] border border-[var(--border)]">
+            <span class="w-2 h-2 rounded-full bg-[var(--success)] inline-block"></span>
+            All-in-One Market Decision &amp; Options Platform
+          </div>
+
+          <div class="flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-2xl bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shrink-0">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 3v18h18"></path>
+                <path d="m7 15 4-4 3 3 6-7"></path>
+                <circle cx="20" cy="7" r="1.5" fill="currentColor"></circle>
+              </svg>
+            </div>
+            <div>
+              <h1 class="text-2xl sm:text-4xl font-bold tracking-tight text-[var(--foreground)]">MarketScope</h1>
+              <p class="text-sm sm:text-base text-[var(--muted-foreground)]">Clarity for Stocks, Nifty 50, Bank Nifty &amp; Options</p>
+            </div>
+          </div>
+
+          <p class="text-sm sm:text-base text-[var(--muted-foreground)] leading-relaxed">
+            MarketScope brings technical levels, option chain positioning, news sentiment, statistical forecasts, risk-free paper trading, and automated Call/Put execution together in one clean, easy-to-understand workspace.
+          </p>
+
+          <div class="flex flex-wrap gap-2.5 pt-1 no-print">
+            <a href="#features" class="inline-flex items-center px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">
+              Explore Features
+            </a>
+            <a href="#plans" class="inline-flex items-center px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--accent)] transition">
+              View Plans
+            </a>
+            <button type="button" id="printBtn" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--accent)] transition cursor-pointer">
+              Save as PDF / Print
+            </button>
+            <button type="button" id="themeBtn" class="theme-btn" aria-label="Toggle Light or Dark mode">Dark Mode</button>
+          </div>
+        </div>
+
+        <!-- Highlight Numbers -->
+        <div class="grid grid-cols-2 gap-3 shrink-0 lg:w-72">
+          <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-4">
+            <div class="text-2xl font-bold text-[var(--foreground)]">50</div>
+            <div class="text-xs text-[var(--muted-foreground)] mt-0.5">Nifty Stocks Scanned</div>
+          </div>
+          <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-4">
+            <div class="text-2xl font-bold text-[var(--success)]">₹1,00,000</div>
+            <div class="text-xs text-[var(--muted-foreground)] mt-0.5">Virtual Paper Wallet</div>
+          </div>
+          <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-4">
+            <div class="text-2xl font-bold text-[var(--primary)]">6 Views</div>
+            <div class="text-xs text-[var(--muted-foreground)] mt-0.5">Unified Dashboard</div>
+          </div>
+          <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-4">
+            <div class="text-2xl font-bold text-[var(--foreground)]">3 Modes</div>
+            <div class="text-xs text-[var(--muted-foreground)] mt-0.5">Smart Auto Strategies</div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Key Benefits Strip -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-1.5">
+        <div class="w-9 h-9 rounded-lg bg-[var(--accent)] text-[var(--primary)] flex items-center justify-center font-bold text-sm">1</div>
+        <h2 class="text-sm font-bold text-[var(--foreground)]">Clearer Trade Decisions</h2>
+        <p class="text-xs text-[var(--muted-foreground)]">Turns complex price charts, option chains, and market news into a simple bullish, bearish, or neutral summary.</p>
+      </div>
+      <div class="rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-1.5">
+        <div class="w-9 h-9 rounded-lg bg-[var(--accent)] text-[var(--success)] flex items-center justify-center font-bold text-sm">2</div>
+        <h2 class="text-sm font-bold text-[var(--foreground)]">Practice With Zero Risk</h2>
+        <p class="text-xs text-[var(--muted-foreground)]">Test every strategy in your personal Paper Trading Sandbox with simulated fills and realistic pricing before risking real money.</p>
+      </div>
+      <div class="rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-1.5">
+        <div class="w-9 h-9 rounded-lg bg-[var(--accent)] text-[var(--warning)] flex items-center justify-center font-bold text-sm">3</div>
+        <h2 class="text-sm font-bold text-[var(--foreground)]">Built-In Risk Discipline</h2>
+        <p class="text-xs text-[var(--muted-foreground)]">Automatic stop-loss, profit targets, trailing stop-loss, daily loss limits, trade caps, and a one-click Kill Switch.</p>
+      </div>
+      <div class="rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-1.5">
+        <div class="w-9 h-9 rounded-lg bg-[var(--accent)] text-[var(--primary)] flex items-center justify-center font-bold text-sm">4</div>
+        <h2 class="text-sm font-bold text-[var(--foreground)]">Private Personal Space</h2>
+        <p class="text-xs text-[var(--muted-foreground)]">Every member gets a protected login with strictly private profit/loss tracking, positions, and complete trade history.</p>
+      </div>
+    </section>
+
+    <!-- Core Features Section -->
+    <section id="features" class="space-y-5">
+      <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-bold text-[var(--foreground)]">Everything Included in MarketScope</h2>
+          <p class="text-sm text-[var(--muted-foreground)] mt-1">Designed for both beginners learning market levels and active options traders seeking disciplined automation.</p>
+        </div>
+        <div class="no-print flex flex-wrap gap-2" id="filterBar">
+          <button type="button" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] cursor-pointer" data-group="all" aria-pressed="true">All</button>
+          <button type="button" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] cursor-pointer" data-group="analysis" aria-pressed="false">Market Analysis</button>
+          <button type="button" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] cursor-pointer" data-group="trading" aria-pressed="false">Auto-Trading &amp; Paper</button>
+          <button type="button" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] cursor-pointer" data-group="experience" aria-pressed="false">Ease of Use &amp; Privacy</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="featuresGrid">
+        <!-- Market Analysis -->
+        <article class="feature-tile rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-2.5" data-group="analysis">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-[var(--foreground)]">Support &amp; Resistance Zones</h3>
+            <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--accent)] text-[var(--primary)]">Analysis</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            Automatically spots high-probability price ceilings and floors by blending Daily &amp; Weekly Pivots, Camarilla &amp; Fibonacci levels, moving averages, volatility ranges, and round numbers with Option Chain positioning.
+          </p>
+        </article>
+
+        <article class="feature-tile rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-2.5" data-group="analysis">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-[var(--foreground)]">Option Chain &amp; OI Walls</h3>
+            <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--accent)] text-[var(--primary)]">Analysis</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            Visualizes top Call resistance walls and Put support walls side by side. Highlights fresh writing vs. unwinding, Put-Call Ratio (PCR), Max Pain strike, volatility skew, and expected move until expiry.
+          </p>
+        </article>
+
+        <article class="feature-tile rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-2.5" data-group="analysis">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-[var(--foreground)]">4-Signal Decision Synthesis</h3>
+            <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--accent)] text-[var(--primary)]">Analysis</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            Combines four independent perspectives — Technical Trend, Options Sentiment (PCR), Statistical Forecast, and News Tone — into one transparent directional bias so you avoid relying on a single indicator.
+          </p>
+        </article>
+
+        <article class="feature-tile rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-2.5" data-group="analysis">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-[var(--foreground)]">Financial News Sentiment</h3>
+            <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--accent)] text-[var(--primary)]">Analysis</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            Tracks recent stock and index headlines, scores each story from negative to positive using financial-market language awareness, and displays an instant overall sentiment meter.
+          </p>
+        </article>
+
+        <article class="feature-tile rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-2.5" data-group="analysis">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-[var(--foreground)]">Nifty 50 Market Scanner</h3>
+            <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--accent)] text-[var(--primary)]">Analysis</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            View all 50 Nifty constituents across 20 sectors at a glance with market breadth stats (gainers vs. losers, trend strength, distance from 20-day highs). Search by name or sector and click any stock to inspect it immediately.
+          </p>
+        </article>
+
+        <article class="feature-tile rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-2.5" data-group="analysis">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-[var(--foreground)]">Forecasting &amp; Strategy Backtests</h3>
+            <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--accent)] text-[var(--primary)]">Analysis</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            Estimates directional probability and odds of touching key resistance levels using realistic, out-of-sample testing. Includes equity curve comparisons, win rate, drawdown, and caution alerts when signals are weak.
+          </p>
+        </article>
+
+        <!-- Auto-Trading & Paper -->
+        <article class="feature-tile rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-2.5" data-group="trading">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-[var(--foreground)]">Smart Call &amp; Put Automation</h3>
+            <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--accent)] text-[var(--success)]">Auto-Trade</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            Automatically opens and closes Call (CE) or Put (PE) option positions based on underlying spot direction and resistance zones. Choose between Auto-Switch (CE &amp; PE), <strong>Regime-Adaptive</strong>, <strong>ML Quant Stack</strong> (all 4 recommended filters in one click), Breakout Calls only, or Rejection Puts only.
+          </p>
+        </article>
+
+        <article class="feature-tile rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-2.5" data-group="trading">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-[var(--foreground)]">Market Regime Filter</h3>
+            <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--accent)] text-[var(--primary)]">Quant</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            Automatically identifies whether the market is trending up, trending down, range-bound, or in a volatility shock — skipping noisy breakouts in choppy markets and pausing new entries during sudden shocks.
+          </p>
+        </article>
+
+        <article class="feature-tile rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-2.5" data-group="trading">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-[var(--foreground)]">ML Meta-Labeling &amp; Triple-Barrier</h3>
+            <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--accent)] text-[var(--primary)]">AI / ML</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            Scores every entry signal for its estimated win probability before acting (filtering out low-confidence setups), and frames trades with clear Take-Profit, Stop-Loss, and Time-Stop barriers alongside optional News Sentiment checks.
+          </p>
+        </article>
+
+        <article class="feature-tile rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-2.5" data-group="trading">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-[var(--foreground)]">Easy Option Contract Picker</h3>
+            <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--accent)] text-[var(--success)]">Auto-Trade</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            Pick your preferred index or stock, expiry date, Call or Put option, and exact strike price right from the screen — with live price preview — and open or hand it over to automated open/close management.
+          </p>
+        </article>
+
+        <article class="feature-tile rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-2.5" data-group="trading">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-[var(--foreground)]">Risk-Free Paper Trading &amp; Replay</h3>
+            <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--accent)] text-[var(--success)]">Paper</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            Every registered member gets a ₹1,00,000 virtual wallet to practice entries and exits with zero financial risk. Simulate live market moves, run a quick 1-day market replay, and reset anytime.
+          </p>
+        </article>
+
+        <article class="feature-tile rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-2.5" data-group="trading">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-[var(--foreground)]">Volatility-Aware Sizing &amp; Guardrails</h3>
+            <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--accent)] text-[var(--warning)]">Protection</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            Automatically scales lot sizes down during volatile markets and adjusts Stop-Loss &amp; Target levels dynamically while protecting risk-reward. Includes Trailing Stop-Loss, Triple-Barrier Time-Stop, resistance-break exits, news filters, daily loss cap, trade limits, cooldowns, and auto square-off.
+          </p>
+        </article>
+
+        <article class="feature-tile rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-2.5" data-group="trading">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-[var(--foreground)]">Live PnL Graph &amp; Daily Summary</h3>
+            <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--accent)] text-[var(--success)]">Tracking</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            Watch your Profit &amp; Loss evolve over time on an interactive chart marked with every entry and exit. Review realized vs. unrealized totals and inspect a detailed day-by-day log of every position taken.
+          </p>
+        </article>
+
+        <article class="feature-tile rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-2.5" data-group="trading">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-[var(--foreground)]">One-Click Emergency Kill Switch</h3>
+            <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--accent)] text-[var(--error)]">Safety</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            Pause all automated trading and close every open position immediately with a single button whenever market conditions change unexpectedly.
+          </p>
+        </article>
+
+        <!-- Ease of Use & Privacy -->
+        <article class="feature-tile rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-2.5" data-group="experience">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-[var(--foreground)]">Plain-English Hover Guides</h3>
+            <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--accent)] text-[var(--primary)]">Learning</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            Not sure what RSI, Camarilla H4, Max Pain, Bollinger %B, or Put-Call Ratio means? Simply hover over any indicator, level, pivot, or option metric to see a crisp 1–2 line plain-English explanation.
+          </p>
+        </article>
+
+        <article class="feature-tile rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-2.5" data-group="experience">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-[var(--foreground)]">Interactive Visual Charts</h3>
+            <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--accent)] text-[var(--primary)]">Visual</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            Explore clean candlestick charts with hover crosshairs, moving averages, support/resistance overlays, mirrored Call vs. Put open interest bars, backtest equity curves, and sentiment gauges.
+          </p>
+        </article>
+
+        <article class="feature-tile rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-2.5" data-group="experience">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-[var(--foreground)]">Your Own Protected Account</h3>
+            <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--accent)] text-[var(--primary)]">Privacy</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            Secure sign-in screen, automatic lockout protection against repeated wrong passwords, easy password recovery, and complete privacy — every user sees only their own trades, positions, and profit/loss history.
+          </p>
+        </article>
+
+        <article class="feature-tile rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-2.5" data-group="experience">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-[var(--foreground)]">Connect Your Own Broker</h3>
+            <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--accent)] text-[var(--primary)]">Control</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            Auto-Trade subscribers can securely link their own supported trading account (5paisa) to automate orders directly under their own account, with strong encryption protecting stored credentials.
+          </p>
+        </article>
+
+        <article class="feature-tile rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-2.5" data-group="experience">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-[var(--foreground)]">Upload Your Own Market Data</h3>
+            <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--accent)] text-[var(--primary)]">Flexible</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            Prefer analyzing a custom stock list or historical snapshot? Simply upload your own price history or option chain spreadsheet right inside the tool using the included starter templates.
+          </p>
+        </article>
+
+        <article class="feature-tile rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-2.5" data-group="experience">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-[var(--foreground)]">Simple Flexible Subscriptions</h3>
+            <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--accent)] text-[var(--primary)]">Plans</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            Start free with core analysis and paper trading, then upgrade smoothly whenever you are ready via secure Razorpay monthly or yearly checkout — with your billing history always available.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Inside the 6 Views -->
+    <section class="rounded-2xl bg-[var(--card)] border border-[var(--border)] p-6 sm:p-7 space-y-5">
+      <div>
+        <h2 class="text-xl font-bold text-[var(--foreground)]">What You See Inside the Workspace</h2>
+        <p class="text-sm text-[var(--muted-foreground)] mt-1">Six focused tabs keep research, decision-making, automated trading, and account settings neatly organized.</p>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-4">
+          <div class="text-xs font-semibold text-[var(--primary)]">View 1</div>
+          <h3 class="text-sm font-bold mt-0.5">Levels &amp; Confluence</h3>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1">Price charts, moving averages, support/resistance zones, Pivot &amp; Fibonacci tables, daily range, and overall signal bias.</p>
+        </div>
+        <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-4">
+          <div class="text-xs font-semibold text-[var(--primary)]">View 2</div>
+          <h3 class="text-sm font-bold mt-0.5">Options &amp; OI Walls</h3>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1">Call vs. Put open interest bars, Max Pain marker, Put-Call Ratio, implied move, skew, and key resistance/support strikes.</p>
+        </div>
+        <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-4">
+          <div class="text-xs font-semibold text-[var(--primary)]">View 3</div>
+          <h3 class="text-sm font-bold mt-0.5">ML &amp; Backtest</h3>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1">Directional probability gauge, resistance touch odds, historical equity curve, win rate, drawdown, and past simulated trades.</p>
+        </div>
+        <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-4">
+          <div class="text-xs font-semibold text-[var(--primary)]">View 4</div>
+          <h3 class="text-sm font-bold mt-0.5">News &amp; Nifty 50</h3>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1">Headline sentiment scores, market breadth snapshot, sector filters, and a clickable table of all 50 Nifty stocks.</p>
+        </div>
+        <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-4">
+          <div class="text-xs font-semibold text-[var(--primary)]">View 5</div>
+          <h3 class="text-sm font-bold mt-0.5">Auto-Trade &amp; PnL</h3>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1">Option contract picker, strategy &amp; risk settings, live decision card, PnL graph over time, Kill Switch, and Daily PnL log.</p>
+        </div>
+        <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-4">
+          <div class="text-xs font-semibold text-[var(--primary)]">View 6</div>
+          <h3 class="text-sm font-bold mt-0.5">Broker &amp; Billing</h3>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1">Manage your plan, view payment history, connect your own broker account securely, and review your sign-in activity.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pricing Plans -->
+    <section id="plans" class="space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-bold text-[var(--foreground)]">Choose the Plan That Fits You</h2>
+          <p class="text-sm text-[var(--muted-foreground)] mt-1">Start free and upgrade anytime using secure Razorpay payments.</p>
+        </div>
+        <div class="no-print inline-flex rounded-xl bg-[var(--card)] border border-[var(--border)] p-1 self-start">
+          <button type="button" id="monthlyBtn" class="plan-toggle px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer" aria-pressed="true">Monthly</button>
+          <button type="button" id="yearlyBtn" class="plan-toggle px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer" aria-pressed="false">Yearly (Save 2 Months)</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- Free -->
+        <div class="plan-card rounded-2xl bg-[var(--card)] border border-[var(--border)] p-6 flex flex-col gap-5">
+          <div>
+            <h3 class="text-lg font-bold">Free</h3>
+            <p class="text-xs text-[var(--muted-foreground)] mt-1">Learn key levels, read news sentiment &amp; practice risk-free.</p>
+            <div class="text-3xl font-bold mt-4">₹0 <span class="text-xs font-normal text-[var(--muted-foreground)]">/ forever</span></div>
+          </div>
+          <ul class="space-y-2.5 text-xs text-[var(--foreground)] flex-1">
+            <li>✓ Support &amp; Resistance Confluence Zones</li>
+            <li>✓ Financial News Sentiment Scoring</li>
+            <li>✓ Plain-English Hover Guides</li>
+            <li>✓ Paper Trading Sandbox (₹1,00,000 virtual)</li>
+            <li>✓ Personal Paper PnL Graph &amp; Daily Summary</li>
+          </ul>
+        </div>
+
+        <!-- Pro -->
+        <div class="plan-card rounded-2xl bg-[var(--card)] border-2 border-[var(--primary)] p-6 flex flex-col gap-5">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-lg font-bold">Pro</h3>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">Most Popular</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)] mt-1">Full market research suite with live options &amp; Nifty 50 scanner.</p>
+            <div class="text-3xl font-bold mt-4"><span id="proPrice">₹999</span> <span class="text-xs font-normal text-[var(--muted-foreground)]" id="proCycle">/ month</span></div>
+          </div>
+          <ul class="space-y-2.5 text-xs text-[var(--foreground)] flex-1">
+            <li>✓ Everything in Free</li>
+            <li>✓ Live Option Chain &amp; OI Walls</li>
+            <li>✓ Probability Forecasts &amp; Strategy Backtests</li>
+            <li>✓ Complete Nifty 50 Scanner &amp; Breadth</li>
+            <li>✓ Live Market Feeds &amp; Custom Data Uploads</li>
+            <li>✓ Up to 3 active Paper Automation strategies</li>
+          </ul>
+        </div>
+
+        <!-- Auto-Trade -->
+        <div class="plan-card rounded-2xl bg-[var(--card)] border border-[var(--success)] p-6 flex flex-col gap-5">
+          <div>
+            <h3 class="text-lg font-bold">Auto-Trade</h3>
+            <p class="text-xs text-[var(--muted-foreground)] mt-1">Full analytics plus automated Call/Put execution on your account.</p>
+            <div class="text-3xl font-bold mt-4"><span id="autoPrice">₹2,499</span> <span class="text-xs font-normal text-[var(--muted-foreground)]" id="autoCycle">/ month</span></div>
+          </div>
+          <ul class="space-y-2.5 text-xs text-[var(--foreground)] flex-1">
+            <li>✓ Everything in Pro</li>
+            <li>✓ Connect Your Own 5paisa Account Securely</li>
+            <li>✓ Automated Call &amp; Put Order Execution</li>
+            <li>✓ Stop-Loss, Trailing SL, Daily Loss Cap &amp; Kill Switch</li>
+            <li>✓ Separate Paper &amp; Live PnL Graphs</li>
+            <li>✓ Up to 20 active Automation strategies</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Disclaimer -->
+    <footer class="rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-2">
+      <div class="text-xs font-bold text-[var(--warning)] uppercase tracking-wider">Important Notice</div>
+      <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+        MarketScope is designed for market research, learning, decision support, and personal testing only — it does not provide financial or investment advice. Stock and options trading carry significant risk of loss, and past backtest results do not guarantee future performance. Always test thoroughly in Paper Trading mode first and use appropriate stop-losses and risk limits.
+      </p>
+      <div class="text-xs text-[var(--muted-foreground)] pt-2 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
+        <span>MarketScope — Smart Market Decision-Support &amp; Options Platform</span>
+        <span class="flex flex-wrap gap-3">
+          <a href="marketscope_guide.html" class="text-[var(--primary)] font-semibold hover:underline">Complete Guide</a>
+          <a href="auto_trader_flowchart.html" class="text-[var(--primary)] font-semibold hover:underline">auto_trader Flowcharts</a>
+        </span>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      // Light / Dark theme toggle (defaults to device setting, works offline)
+      const themeBtn = document.getElementById('themeBtn');
+      function setTheme(mode) {
+        document.documentElement.setAttribute('data-theme', mode);
+        themeBtn.textContent = mode === 'dark' ? 'Light Mode' : 'Dark Mode';
+      }
+      const saved = (() => { try { return localStorage.getItem('ms_features_theme'); } catch { return null; } })();
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      setTheme(saved || (prefersDark ? 'dark' : 'light'));
+      themeBtn.addEventListener('click', () => {
+        const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        setTheme(next);
+        try { localStorage.setItem('ms_features_theme', next); } catch {}
+      });
+
+      // Print / Save PDF
+      document.getElementById('printBtn').addEventListener('click', () => window.print());
+
+      // Feature group filter
+      const filterBtns = document.querySelectorAll('#filterBar .filter-btn');
+      const tiles = document.querySelectorAll('#featuresGrid .feature-tile');
+      filterBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const group = btn.dataset.group;
+          filterBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+          tiles.forEach((tile) => {
+            tile.style.display = group === 'all' || tile.dataset.group === group ? '' : 'none';
+          });
+        });
+      });
+
+      // Monthly / Yearly pricing toggle
+      const monthlyBtn = document.getElementById('monthlyBtn');
+      const yearlyBtn = document.getElementById('yearlyBtn');
+      function updatePricing(yearly) {
+        monthlyBtn.setAttribute('aria-pressed', String(!yearly));
+        yearlyBtn.setAttribute('aria-pressed', String(yearly));
+        document.getElementById('proPrice').textContent = yearly ? '₹9,990' : '₹999';
+        document.getElementById('proCycle').textContent = yearly ? '/ year' : '/ month';
+        document.getElementById('autoPrice').textContent = yearly ? '₹24,990' : '₹2,499';
+        document.getElementById('autoCycle').textContent = yearly ? '/ year' : '/ month';
+      }
+      monthlyBtn.addEventListener('click', () => updatePricing(false));
+      yearlyBtn.addEventListener('click', () => updatePricing(true));
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MarketScope — auto_trader Flowcharts</title>
+  <style>
+    :root {
+      --background: #f4f6fa;
+      --card: #ffffff;
+      --foreground: #0f172a;
+      --muted-foreground: #475569;
+      --border: #dbe2ec;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --secondary: #eef2f7;
+      --accent: #eff4ff;
+      --success: #059669;
+      --success-bg: #ecfdf5;
+      --warning: #d97706;
+      --warning-bg: #fffbeb;
+      --error: #dc2626;
+      --error-bg: #fef2f2;
+      --purple: #7c3aed;
+      --purple-bg: #f5f3ff;
+      --teal: #0891b2;
+      --teal-bg: #ecfeff;
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 4px 16px rgba(15, 23, 42, 0.04);
+    }
+    [data-theme="dark"] {
+      --background: #0b1120;
+      --card: #111827;
+      --foreground: #f1f5f9;
+      --muted-foreground: #94a3b8;
+      --border: #1e293b;
+      --primary: #3b82f6;
+      --primary-foreground: #ffffff;
+      --secondary: #1e293b;
+      --accent: #172554;
+      --success: #10b981;
+      --success-bg: #052e23;
+      --warning: #f59e0b;
+      --warning-bg: #2e1d04;
+      --error: #f87171;
+      --error-bg: #2f1114;
+      --purple: #a78bfa;
+      --purple-bg: #1f1738;
+      --teal: #22d3ee;
+      --teal-bg: #082730;
+      --shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--background);
+      color: var(--foreground);
+      margin: 0;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    code, .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+    button { font-family: inherit; cursor: pointer; }
+
+    .container { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+
+    /* Header */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: color-mix(in srgb, var(--card) 92%, transparent);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 0;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: var(--primary);
+      color: var(--primary-foreground);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: -0.02em;
+      flex-shrink: 0;
+    }
+    .brand h1 { font-size: 18px; font-weight: 700; margin: 0; line-height: 1.25; }
+    .brand p { font-size: 12px; color: var(--muted-foreground); margin: 0; }
+    .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--background);
+      color: var(--foreground);
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .btn:hover { background: var(--accent); border-color: var(--primary); }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-foreground);
+    }
+    .btn-primary:hover { filter: brightness(1.06); background: var(--primary); }
+
+    /* KPI Strip */
+    .main { padding: 24px 0 48px; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+    }
+    .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted-foreground); font-weight: 600; }
+    .kpi-value { font-size: 20px; font-weight: 800; margin-top: 2px; }
+    .kpi-sub { font-size: 12px; color: var(--muted-foreground); margin-top: 2px; }
+
+    /* Controls Bar */
+    .controls-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 4px;
+      border-radius: 12px;
+    }
+    .tab-btn {
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted-foreground);
+    }
+    .tab-btn:hover { color: var(--foreground); background: var(--secondary); }
+    .tab-btn[aria-selected="true"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+    }
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
+      color: var(--muted-foreground);
+      font-weight: 500;
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .swatch {
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      border: 1.5px solid transparent;
+      display: inline-block;
+    }
+
+    /* Cards & Diagrams */
+    .section-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: var(--shadow);
+      margin-bottom: 22px;
+    }
+    .section-card.hidden { display: none; }
+    .section-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .section-head h2 { font-size: 16px; font-weight: 700; margin: 0; }
+    .section-head p { font-size: 12.5px; color: var(--muted-foreground); margin: 3px 0 0; }
+    .file-pill {
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--secondary);
+      border: 1px solid var(--border);
+      color: var(--muted-foreground);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .svg-wrap {
+      overflow-x: auto;
+      padding: 8px 0 4px;
+    }
+    .flow-svg {
+      width: 100%;
+      min-width: 820px;
+      height: auto;
+      display: block;
+    }
+    .flow-svg text {
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+      fill: var(--foreground);
+    }
+    .flow-svg .title { font-size: 12.5px; font-weight: 700; }
+    .flow-svg .sub { font-size: 10.8px; fill: var(--muted-foreground); }
+    .flow-svg .edge-label { font-size: 10.5px; font-weight: 700; fill: var(--muted-foreground); }
+    .flow-svg .group-title { font-size: 11.5px; font-weight: 700; letter-spacing: 0.03em; fill: var(--muted-foreground); text-transform: uppercase; }
+    .flow-svg .badge-text { font-size: 10.5px; font-weight: 700; fill: #ffffff; }
+    .flow-svg .node { cursor: pointer; transition: filter 0.15s ease; }
+    .flow-svg .node:hover rect { filter: brightness(0.96); stroke-width: 2.2; }
+    [data-theme="dark"] .flow-svg .node:hover rect { filter: brightness(1.12); }
+    .flow-svg .node.active rect { stroke: var(--primary) !important; stroke-width: 2.8 !important; }
+
+    /* Inspector */
+    .inspector {
+      margin-top: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--background);
+      padding: 12px 14px;
+      font-size: 12.5px;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      flex-wrap: wrap;
+    }
+    .inspector-tag {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--accent);
+      color: var(--primary);
+      border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--border));
+      white-space: nowrap;
+    }
+    .inspector-body strong { display: block; font-size: 13px; margin-bottom: 2px; }
+    .inspector-body span { color: var(--muted-foreground); }
+
+    /* Footer */
+    .site-footer {
+      border-top: 1px solid var(--border);
+      padding: 20px 0 36px;
+      font-size: 12px;
+      color: var(--muted-foreground);
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .footer-links { display: flex; gap: 14px; flex-wrap: wrap; }
+    .footer-links a { color: var(--primary); font-weight: 600; }
+    .footer-links a:hover { text-decoration: underline; }
+
+    /* Responsive */
+    @media (max-width: 820px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 520px) {
+      .kpi-grid { grid-template-columns: 1fr; }
+    }
+
+    /* Print */
+    @media print {
+      .site-header, .controls-bar, .inspector { display: none !important; }
+      body { background: #ffffff; color: #0f172a; }
+      .section-card {
+        display: block !important;
+        box-shadow: none;
+        border: 1px solid #cbd5e1;
+        break-inside: avoid;
+        page-break-inside: avoid;
+        margin-bottom: 18px;
+      }
+      .flow-svg { min-width: 0; width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <div class="brand-mark">MS</div>
+        <div>
+          <h1>auto_trader Engine — Flowcharts</h1>
+          <p>Offline architecture &amp; decision reference for <code>engine/auto_trader.py</code> &amp; <code>server/tradingService.js</code></p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <a class="btn" href="marketscope_guide.html">Guide</a>
+        <a class="btn" href="marketscope_features.html">Features</a>
+        <button class="btn" id="themeToggle" type="button" aria-label="Toggle Light/Dark theme">Dark Mode</button>
+        <button class="btn btn-primary" type="button" onclick="window.print()">Print / Save PDF</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main">
+    <!-- Summary Strip -->
+    <section class="kpi-grid" aria-label="Engine summary">
+      <div class="kpi-card">
+        <div class="kpi-label">Supported Actions</div>
+        <div class="kpi-value">6</div>
+        <div class="kpi-sub">Dispatched via <code>stdin</code> JSON</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Signal Rules</div>
+        <div class="kpi-value">6-Tier + 4 ML</div>
+        <div class="kpi-sub">Regime, Meta-Label, TB, News &amp; Type gates</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Exit Monitors</div>
+        <div class="kpi-value">5 + Trail</div>
+        <div class="kpi-sub">Sq-off, invalidation, SL/TGT, TIME_STOP</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Execution Modes</div>
+        <div class="kpi-value">Paper / Live</div>
+        <div class="kpi-sub">BSM 8 bps sim or 5paisa OpenAPI</div>
+      </div>
+    </section>
+
+    <!-- Tabs & Legend -->
+    <div class="controls-bar">
+      <div class="tabs" role="tablist" aria-label="Flowchart sections">
+        <button class="tab-btn" role="tab" aria-selected="true" data-target="all">All Diagrams</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-target="lifecycle">1. Scheduler &amp; Risk</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-target="router">2. Action Router</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-target="signal">3. Signal Pipeline</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-target="order">4. Order Execution</button>
+      </div>
+      <div class="legend" aria-label="Node color legend">
+        <span class="legend-item"><span class="swatch" style="background:var(--accent);border-color:var(--primary)"></span>Process</span>
+        <span class="legend-item"><span class="swatch" style="background:var(--warning-bg);border-color:var(--warning)"></span>Decision / Gate</span>
+        <span class="legend-item"><span class="swatch" style="background:var(--success-bg);border-color:var(--success)"></span>Buy / Pass</span>
+        <span class="legend-item"><span class="swatch" style="background:var(--error-bg);border-color:var(--error)"></span>Exit / Block</span>
+        <span class="legend-item"><span class="swatch" style="background:var(--purple-bg);border-color:var(--purple)"></span>Broker / Engine</span>
+      </div>
+    </div>
+
+    <!-- 1. Scheduler & Lifecycle -->
+    <section class="section-card" data-section="lifecycle" id="sec-lifecycle">
+      <div class="section-head">
+        <div>
+          <h2>1. Scheduler &amp; Position Lifecycle</h2>
+          <p>Click any node to inspect the exact check or fallback. Shows how Node.js orchestrates Python on every tick.</p>
+        </div>
+        <span class="file-pill mono">server/tradingService.js</span>
+      </div>
+      <div class="svg-wrap">
+        <svg class="flow-svg" viewBox="0 0 1120 980" role="img" aria-label="Scheduler and position lifecycle flowchart">
+          <defs>
+            <marker id="arr-lc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--muted-foreground)" />
+            </marker>
+            <marker id="arr-lc-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--error)" />
+            </marker>
+            <marker id="arr-lc-grn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--success)" />
+            </marker>
+          </defs>
+
+          <!-- Vertical spine arrows -->
+          <line x1="560" y1="72" x2="560" y2="100" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arr-lc)" />
+          <line x1="560" y1="156" x2="560" y2="184" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arr-lc)" />
+          <line x1="560" y1="238" x2="560" y2="266" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arr-lc)" />
+          <line x1="560" y1="324" x2="560" y2="352" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arr-lc)" />
+          <line x1="560" y1="450" x2="560" y2="482" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arr-lc)" />
+          <line x1="560" y1="536" x2="560" y2="566" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arr-lc)" />
+          <line x1="560" y1="620" x2="560" y2="648" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arr-lc)" />
+          <line x1="560" y1="704" x2="560" y2="732" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arr-lc)" />
+          <line x1="560" y1="788" x2="560" y2="816" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arr-lc)" />
+          <line x1="560" y1="874" x2="560" y2="902" stroke="var(--success)" stroke-width="1.8" marker-end="url(#arr-lc-grn)" />
+
+          <!-- Side branches -->
+          <line x1="420" y1="129" x2="294" y2="129" stroke="var(--warning)" stroke-width="1.6" marker-end="url(#arr-lc)" />
+          <text x="357" y="122" text-anchor="middle" class="edge-label">Yes</text>
+
+          <line x1="390" y1="594" x2="294" y2="594" stroke="var(--muted-foreground)" stroke-width="1.6" marker-end="url(#arr-lc)" />
+          <text x="342" y="587" text-anchor="middle" class="edge-label">HOLD</text>
+
+          <line x1="390" y1="677" x2="294" y2="677" stroke="var(--muted-foreground)" stroke-width="1.6" marker-end="url(#arr-lc)" />
+          <text x="342" y="670" text-anchor="middle" class="edge-label">Yes</text>
+
+          <line x1="730" y1="677" x2="818" y2="677" stroke="var(--warning)" stroke-width="1.6" marker-end="url(#arr-lc)" />
+          <text x="774" y="670" text-anchor="middle" class="edge-label">Opposing?</text>
+          <path d="M 945 714 L 945 798 L 690 798 L 690 816" fill="none" stroke="var(--purple)" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arr-lc)" />
+          <text x="822" y="791" text-anchor="middle" class="edge-label">Flip allowed (skip cooldown)</text>
+
+          <line x1="390" y1="761" x2="294" y2="761" stroke="var(--muted-foreground)" stroke-width="1.6" marker-end="url(#arr-lc)" />
+          <text x="342" y="754" text-anchor="middle" class="edge-label">No</text>
+
+          <line x1="810" y1="846" x2="848" y2="846" stroke="var(--error)" stroke-width="1.6" marker-end="url(#arr-lc-red)" />
+          <text x="829" y="838" text-anchor="middle" class="edge-label">Fail</text>
+
+          <line x1="850" y1="930" x2="878" y2="930" stroke="var(--error)" stroke-width="1.6" marker-end="url(#arr-lc-red)" />
+          <text x="864" y="922" text-anchor="middle" class="edge-label">Err</text>
+
+          <!-- Spine labels -->
+          <text x="572" y="175" class="edge-label">No</text>
+          <text x="572" y="639" class="edge-label">BUY_CE / BUY_PE</text>
+          <text x="572" y="723" class="edge-label">No</text>
+          <text x="572" y="807" class="edge-label">Yes</text>
+          <text x="572" y="893" class="edge-label">Pass</text>
+
+          <!-- Row 1: Start -->
+          <g class="node" data-tag="Trigger" data-title="startScheduler() Interval Tick" data-detail="tradingService.js:972 — Fires every CONFIG.autoSchedulerIntervalMs and invokes runSchedulerCycle(pythonBin).">
+            <rect x="420" y="24" width="280" height="48" rx="24" fill="var(--accent)" stroke="var(--primary)" stroke-width="1.8" />
+            <text x="560" y="45" text-anchor="middle" class="title">startScheduler Tick</text>
+            <text x="560" y="61" text-anchor="middle" class="sub">setInterval → runSchedulerCycle()</text>
+          </g>
+
+          <!-- Row 2: Lock -->
+          <g class="node" data-tag="Mutex" data-title="tickInProgress Guard" data-detail="tradingService.js:902 — Prevents overlapping scheduler cycles if Python takes longer than one interval.">
+            <rect x="420" y="102" width="280" height="54" rx="12" fill="var(--warning-bg)" stroke="var(--warning)" stroke-width="1.6" />
+            <text x="560" y="126" text-anchor="middle" class="title">tickInProgress?</text>
+            <text x="560" y="143" text-anchor="middle" class="sub">Mutex prevents overlapping ticks</text>
+          </g>
+          <g class="node" data-tag="Skip" data-title="Skip Overlapping Cycle" data-detail="Returns immediately when a previous scheduler run is still executing.">
+            <rect x="110" y="109" width="180" height="40" rx="10" fill="var(--secondary)" stroke="var(--border)" stroke-width="1.4" />
+            <text x="200" y="133" text-anchor="middle" class="title">Skip cycle</text>
+          </g>
+
+          <!-- Row 3: Load configs -->
+          <g class="node" data-tag="Query" data-title="Load Active Automation Configs" data-detail="tradingService.js:905 — Selects all rows from auto_configs where is_enabled = 1 AND kill_switch = 0, then processes each config.">
+            <rect x="380" y="186" width="360" height="52" rx="12" fill="var(--accent)" stroke="var(--primary)" stroke-width="1.6" />
+            <text x="560" y="209" text-anchor="middle" class="title">Load Active auto_configs</text>
+            <text x="560" y="226" text-anchor="middle" class="sub">WHERE is_enabled = 1 AND kill_switch = 0</text>
+          </g>
+
+          <!-- Row 4: MTM -->
+          <g class="node" data-tag="Monitor" data-title="markToMarketAndCheckExits()" data-detail="tradingService.js:654 — Calls Python action=quote (Black-Scholes LTP), updates highest_price, and trails SL upward once profit reaches 50% of target_pct.">
+            <rect x="300" y="268" width="520" height="56" rx="12" fill="var(--purple-bg)" stroke="var(--purple)" stroke-width="1.6" />
+            <text x="560" y="292" text-anchor="middle" class="title">markToMarketAndCheckExits()</text>
+            <text x="560" y="310" text-anchor="middle" class="sub">Python action=quote → update highest_price &amp; Trail SL (arms at 50% target_pct)</text>
+          </g>
+
+          <!-- Row 5: Exit Priority Group -->
+          <rect x="40" y="354" width="1040" height="96" rx="14" fill="var(--secondary)" fill-opacity="0.55" stroke="var(--border)" stroke-width="1.4" stroke-dasharray="6 4" />
+          <text x="60" y="374" class="group-title">Exit Priority Cascade (first match closes position; otherwise keep OPEN)</text>
+
+          <g class="node" data-tag="Exit #1" data-title="Intraday Square-Off Cutoff" data-detail="tradingService.js:757 — If enforce_square_off is enabled and IST time &gt;= square_off_hhmm (default 15:20), closes with eventType=SQUARE_OFF.">
+            <rect x="56" y="384" width="188" height="52" rx="10" fill="var(--error-bg)" stroke="var(--error)" stroke-width="1.5" />
+            <text x="150" y="406" text-anchor="middle" class="title">1. SQUARE_OFF</text>
+            <text x="150" y="423" text-anchor="middle" class="sub">Past cutoff IST</text>
+          </g>
+          <g class="node" data-tag="Exit #2" data-title="PE Breakout Invalidation" data-detail="tradingService.js:748 — Closes open PE when held &gt;= min_hold_sec and spot &gt;= smoothed_resistance + breakout_buffer_pts.">
+            <rect x="260" y="384" width="194" height="52" rx="10" fill="var(--error-bg)" stroke="var(--error)" stroke-width="1.5" />
+            <text x="357" y="406" text-anchor="middle" class="title">2. INVALIDATION</text>
+            <text x="357" y="423" text-anchor="middle" class="sub">PE &amp; spot &gt;= res+bo</text>
+          </g>
+          <g class="node" data-tag="Exit #3" data-title="Stop-Loss / Trailing SL Hit" data-detail="tradingService.js:779 — Closes when option LTP &lt;= stop_loss_price (static, dynamic vol-adjusted, or trailed SL).">
+            <rect x="470" y="384" width="184" height="52" rx="10" fill="var(--error-bg)" stroke="var(--error)" stroke-width="1.5" />
+            <text x="562" y="406" text-anchor="middle" class="title">3. SL_HIT</text>
+            <text x="562" y="423" text-anchor="middle" class="sub">ltp &lt;= stop_loss</text>
+          </g>
+          <g class="node" data-tag="Exit #4" data-title="Profit Target Hit" data-detail="tradingService.js:790 — Closes when option LTP &gt;= target_price (static or dynamic vol-adjusted target).">
+            <rect x="670" y="384" width="188" height="52" rx="10" fill="var(--success-bg)" stroke="var(--success)" stroke-width="1.5" />
+            <text x="764" y="406" text-anchor="middle" class="title">4. TARGET_HIT</text>
+            <text x="764" y="423" text-anchor="middle" class="sub">ltp &gt;= target_price</text>
+          </g>
+          <g class="node" data-tag="Exit #5" data-title="Triple-Barrier Time-Stop" data-detail="tradingService.js:801 — If use_triple_barrier is enabled and heldSec &gt;= tb_horizon_bars × 15m, closes position with eventType=TIME_STOP.">
+            <rect x="874" y="384" width="190" height="52" rx="10" fill="var(--warning-bg)" stroke="var(--warning)" stroke-width="1.5" />
+            <text x="969" y="406" text-anchor="middle" class="title">5. TIME_STOP</text>
+            <text x="969" y="423" text-anchor="middle" class="sub">TB horizon × 15m</text>
+          </g>
+
+          <!-- Row 6: evaluateConfig -->
+          <g class="node" data-tag="Evaluate" data-title="evaluateConfig() → auto_trader.py" data-detail="tradingService.js:406 — Passes config, account_equity, and optional 5paisa creds via stdin to action=evaluate and stores last_signal, smoothed_resistance &amp; tested_resistance.">
+            <rect x="330" y="484" width="460" height="52" rx="12" fill="var(--purple-bg)" stroke="var(--purple)" stroke-width="1.6" />
+            <text x="560" y="507" text-anchor="middle" class="title">evaluateConfig() → action=evaluate</text>
+            <text x="560" y="524" text-anchor="middle" class="sub">Passes account_equity; persists smoothed_res, tested_res &amp; last_signal</text>
+          </g>
+
+          <!-- Row 7: Action check -->
+          <g class="node" data-tag="Signal Gate" data-title="Check Actionable Signal" data-detail="tradingService.js:913 — Proceeds only when sig.action is BUY_CE or BUY_PE; HOLD skips straight to next active config.">
+            <rect x="390" y="568" width="340" height="52" rx="12" fill="var(--warning-bg)" stroke="var(--warning)" stroke-width="1.6" />
+            <text x="560" y="591" text-anchor="middle" class="title">Action is BUY_CE or BUY_PE?</text>
+            <text x="560" y="608" text-anchor="middle" class="sub">Otherwise HOLD for this tick</text>
+          </g>
+          <g class="node" data-tag="No-op" data-title="HOLD → Next Config" data-detail="No entry taken when signal is HOLD or blocked by regime/meta/news/option-type filters.">
+            <rect x="70" y="572" width="220" height="44" rx="10" fill="var(--secondary)" stroke="var(--border)" stroke-width="1.4" />
+            <text x="180" y="599" text-anchor="middle" class="title">Skip → Next config</text>
+          </g>
+
+          <!-- Row 8: Same side & Opposing flip -->
+          <g class="node" data-tag="Dedup" data-title="Same-Side Position Check" data-detail="tradingService.js:920 — Avoids stacking duplicate CE or PE entries under the same config and mode.">
+            <rect x="390" y="650" width="340" height="54" rx="12" fill="var(--warning-bg)" stroke="var(--warning)" stroke-width="1.6" />
+            <text x="560" y="673" text-anchor="middle" class="title">Open position on same side?</text>
+            <text x="560" y="690" text-anchor="middle" class="sub">Prevents duplicate CE/PE stacking</text>
+          </g>
+          <g class="node" data-tag="No-op" data-title="Already Positioned" data-detail="Leaves the existing same-side position open to be managed by MTM and exits.">
+            <rect x="70" y="655" width="220" height="44" rx="10" fill="var(--secondary)" stroke="var(--border)" stroke-width="1.4" />
+            <text x="180" y="681" text-anchor="middle" class="title">Hold existing → Next</text>
+          </g>
+          <g class="node" data-tag="Flip Switch" data-title="Direction-Flip Switching" data-detail="tradingService.js:924 — If opposing CE/PE is open, requires enable_direction_flip=1 and held &gt;= min_hold_sec (default 45s). Closes opposing with FLIP_SWITCH, then opens new side without cooldown.">
+            <rect x="820" y="640" width="250" height="74" rx="12" fill="var(--purple-bg)" stroke="var(--purple)" stroke-width="1.6" />
+            <text x="945" y="666" text-anchor="middle" class="title">Direction-Flip Switch</text>
+            <text x="945" y="684" text-anchor="middle" class="sub">enable_direction_flip &amp; min_hold_sec</text>
+            <text x="945" y="700" text-anchor="middle" class="sub">→ closePosition(FLIP_SWITCH)</text>
+          </g>
+
+          <!-- Row 9: Cooldown -->
+          <g class="node" data-tag="Throttle" data-title="Cooldown Window Check" data-detail="tradingService.js:942 — When not flipping, enforces cooldown_minutes since the last closed trade on this config.">
+            <rect x="390" y="734" width="340" height="54" rx="12" fill="var(--warning-bg)" stroke="var(--warning)" stroke-width="1.6" />
+            <text x="560" y="757" text-anchor="middle" class="title">Cooldown elapsed?</text>
+            <text x="560" y="774" text-anchor="middle" class="sub">Minutes since last exit &gt;= cooldown_minutes</text>
+          </g>
+          <g class="node" data-tag="Wait" data-title="Cooldown Active" data-detail="Skips new entry until cooldown expires to avoid overtrading choppy zones.">
+            <rect x="70" y="739" width="220" height="44" rx="10" fill="var(--secondary)" stroke="var(--border)" stroke-width="1.4" />
+            <text x="180" y="765" text-anchor="middle" class="title">Wait → Next config</text>
+          </g>
+
+          <!-- Row 10: Risk guardrails -->
+          <g class="node" data-tag="Risk Gate" data-title="openPosition() Risk Guardrails" data-detail="tradingService.js:444 — Verifies live_trading subscription, kill_switch=0, square-off cutoff, max_trades_per_session, max_open_positions (capped by plan limit), max_daily_loss, and linked 5paisa creds (live mode).">
+            <rect x="310" y="818" width="500" height="56" rx="12" fill="var(--accent)" stroke="var(--primary)" stroke-width="1.6" />
+            <text x="560" y="841" text-anchor="middle" class="title">openPosition() Risk Guardrails</text>
+            <text x="560" y="859" text-anchor="middle" class="sub">Entitlement • kill_switch • max_trades • max_open • max_daily_loss • 5paisa creds</text>
+          </g>
+          <g class="node" data-tag="Blocked" data-title="Log RISK_BLOCK Event" data-detail="Writes a RISK_BLOCK entry to trade_events and skips placing the order.">
+            <rect x="850" y="824" width="220" height="44" rx="10" fill="var(--error-bg)" stroke="var(--error)" stroke-width="1.5" />
+            <text x="960" y="850" text-anchor="middle" class="title">Log RISK_BLOCK</text>
+          </g>
+
+          <!-- Row 11: Persist -->
+          <g class="node" data-tag="Execute" data-title="Re-evaluate, Size, Buy &amp; Persist" data-detail="tradingService.js:529 — Runs fresh action=evaluate with account_equity, applies vol-aware recommended_lots &amp; dynamic SL/TGT when use_vol_sizing=1, calls open_order (BUY), resets tested_resistance=0, logs OPEN event &amp; PnL snapshot.">
+            <rect x="250" y="904" width="620" height="52" rx="12" fill="var(--success-bg)" stroke="var(--success)" stroke-width="1.8" />
+            <text x="560" y="927" text-anchor="middle" class="title">Re-evaluate → Vol-Aware Size → open_order (BUY) → Save Position</text>
+            <text x="560" y="944" text-anchor="middle" class="sub">Uses dynamic SL/TGT &amp; lots if enabled; resets latch &amp; records PnL snapshot</text>
+          </g>
+          <g class="node" data-tag="Error" data-title="Log Order Error" data-detail="Logs ERROR event in trade_events if Python execution or broker rejects the order.">
+            <rect x="880" y="908" width="190" height="44" rx="10" fill="var(--error-bg)" stroke="var(--error)" stroke-width="1.5" />
+            <text x="975" y="934" text-anchor="middle" class="title">Log ERROR event</text>
+          </g>
+        </svg>
+      </div>
+      <div class="inspector" id="insp-lifecycle">
+        <span class="inspector-tag">Tip</span>
+        <div class="inspector-body"><strong>Click any node above</strong><span>to inspect its exact source location, condition, and behavior.</span></div>
+      </div>
+    </section>
+
+    <!-- 2. Action Router -->
+    <section class="section-card" data-section="router" id="sec-router">
+      <div class="section-head">
+        <div>
+          <h2>2. <code>auto_trader.py</code> Action Router</h2>
+          <p>Single-shot CLI process receiving JSON over <code>stdin</code> so decrypted 5paisa credentials never appear in CLI args, env vars, or logs.</p>
+        </div>
+        <span class="file-pill mono">engine/auto_trader.py:899</span>
+      </div>
+      <div class="svg-wrap">
+        <svg class="flow-svg" viewBox="0 0 1120 430" role="img" aria-label="auto_trader action router flowchart">
+          <defs>
+            <marker id="arr-rt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--muted-foreground)" />
+            </marker>
+          </defs>
+
+          <!-- Main left-to-center arrows -->
+          <line x1="258" y1="210" x2="296" y2="210" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arr-rt)" />
+          <line x1="378" y1="254" x2="378" y2="328" stroke="var(--error)" stroke-width="1.6" marker-end="url(#arr-rt)" />
+          <text x="394" y="294" class="edge-label">No</text>
+
+          <line x1="460" y1="210" x2="496" y2="210" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arr-rt)" />
+          <text x="478" y="200" text-anchor="middle" class="edge-label">Yes</text>
+
+          <!-- Fan out from router to 7 actions -->
+          <path d="M 622 210 C 646 210, 646 48, 668 48" fill="none" stroke="var(--muted-foreground)" stroke-width="1.5" marker-end="url(#arr-rt)" />
+          <path d="M 622 210 C 646 210, 646 102, 668 102" fill="none" stroke="var(--muted-foreground)" stroke-width="1.5" marker-end="url(#arr-rt)" />
+          <path d="M 622 210 C 646 210, 646 156, 668 156" fill="none" stroke="var(--muted-foreground)" stroke-width="1.5" marker-end="url(#arr-rt)" />
+          <line x1="622" y1="210" x2="668" y2="210" stroke="var(--muted-foreground)" stroke-width="1.5" marker-end="url(#arr-rt)" />
+          <path d="M 622 210 C 646 210, 646 264, 668 264" fill="none" stroke="var(--muted-foreground)" stroke-width="1.5" marker-end="url(#arr-rt)" />
+          <path d="M 622 210 C 646 210, 646 318, 668 318" fill="none" stroke="var(--muted-foreground)" stroke-width="1.5" marker-end="url(#arr-rt)" />
+          <path d="M 622 210 C 646 210, 646 372, 668 372" fill="none" stroke="var(--error)" stroke-width="1.5" marker-end="url(#arr-rt)" />
+
+          <!-- Fan in to stdout -->
+          <path d="M 936 48 C 958 48, 958 210, 976 210" fill="none" stroke="var(--muted-foreground)" stroke-width="1.4" marker-end="url(#arr-rt)" />
+          <path d="M 936 102 C 958 102, 958 210, 976 210" fill="none" stroke="var(--muted-foreground)" stroke-width="1.4" marker-end="url(#arr-rt)" />
+          <path d="M 936 156 C 958 156, 958 210, 976 210" fill="none" stroke="var(--muted-foreground)" stroke-width="1.4" marker-end="url(#arr-rt)" />
+          <line x1="936" y1="210" x2="976" y2="210" stroke="var(--muted-foreground)" stroke-width="1.4" marker-end="url(#arr-rt)" />
+          <path d="M 936 264 C 958 264, 958 210, 976 210" fill="none" stroke="var(--muted-foreground)" stroke-width="1.4" marker-end="url(#arr-rt)" />
+          <path d="M 936 318 C 958 318, 958 210, 976 210" fill="none" stroke="var(--muted-foreground)" stroke-width="1.4" marker-end="url(#arr-rt)" />
+          <path d="M 936 372 C 958 372, 958 210, 976 210" fill="none" stroke="var(--error)" stroke-width="1.4" marker-end="url(#arr-rt)" />
+
+          <!-- Input -->
+          <g class="node" data-tag="Input" data-title="stdin JSON Payload" data-detail="auto_trader.py:900 — Keeps decrypted per-user 5paisa secrets off process args, environment variables, and logs.">
+            <rect x="28" y="160" width="230" height="100" rx="16" fill="var(--accent)" stroke="var(--primary)" stroke-width="1.8" />
+            <text x="143" y="198" text-anchor="middle" class="title">stdin JSON Payload</text>
+            <text x="143" y="217" text-anchor="middle" class="sub">{ action, config,</text>
+            <text x="143" y="233" text-anchor="middle" class="sub">broker_credentials, ... }</text>
+          </g>
+
+          <!-- Validate -->
+          <g class="node" data-tag="Validate" data-title="Parse JSON Payload" data-detail="auto_trader.py:901 — Rejects empty stdin or malformed JSON with ok=false and exit code 1.">
+            <rect x="298" y="166" width="162" height="88" rx="12" fill="var(--warning-bg)" stroke="var(--warning)" stroke-width="1.6" />
+            <text x="379" y="205" text-anchor="middle" class="title">Valid JSON?</text>
+            <text x="379" y="223" text-anchor="middle" class="sub">Non-empty &amp; parsed</text>
+          </g>
+          <g class="node" data-tag="Error" data-title="Exit 1 Error JSON" data-detail="Emits { ok: false, error: '...' } directly to stdout and exits with status 1.">
+            <rect x="298" y="330" width="162" height="60" rx="12" fill="var(--error-bg)" stroke="var(--error)" stroke-width="1.5" />
+            <text x="379" y="357" text-anchor="middle" class="title">ok=false JSON</text>
+            <text x="379" y="374" text-anchor="middle" class="sub">sys.exit(1)</text>
+          </g>
+
+          <!-- Dispatcher -->
+          <g class="node" data-tag="Router" data-title="stdout Redirect &amp; Action Dispatch" data-detail="auto_trader.py:913 — Uses contextlib.redirect_stdout(sys.stderr) so library logs never corrupt the final single-line JSON output.">
+            <rect x="498" y="160" width="124" height="100" rx="12" fill="var(--purple-bg)" stroke="var(--purple)" stroke-width="1.6" />
+            <text x="560" y="198" text-anchor="middle" class="title">action</text>
+            <text x="560" y="216" text-anchor="middle" class="sub">stdout → stderr</text>
+            <text x="560" y="232" text-anchor="middle" class="sub">safe wrapper</text>
+          </g>
+
+          <!-- 7 action targets -->
+          <g class="node" data-tag="evaluate" data-title="evaluate_signal(payload)" data-detail="auto_trader.py:458 — Runs snapshot, smoothed resistance, ATR thresholds, 6-tier signal cascade, news gate, option-type filter, and contract selection.">
+            <rect x="670" y="26" width="266" height="44" rx="10" fill="var(--accent)" stroke="var(--primary)" stroke-width="1.5" />
+            <text x="803" y="46" text-anchor="middle" class="title">evaluate → evaluate_signal()</text>
+            <text x="803" y="61" text-anchor="middle" class="sub">BUY_CE / BUY_PE / HOLD + contract</text>
+          </g>
+          <g class="node" data-tag="list_contracts" data-title="list_contracts(payload)" data-detail="auto_trader.py:803 — Returns nearest 4 weekly expiries and ATM ± 7 strikes with CE/PE LTP, IV, OI, and moneyness.">
+            <rect x="670" y="80" width="266" height="44" rx="10" fill="var(--teal-bg)" stroke="var(--teal)" stroke-width="1.5" />
+            <text x="803" y="100" text-anchor="middle" class="title">list_contracts()</text>
+            <text x="803" y="115" text-anchor="middle" class="sub">4 weekly expiries, ATM ± 7 strikes</text>
+          </g>
+          <g class="node" data-tag="quote" data-title="quote_option(payload)" data-detail="auto_trader.py:672 — Computes Black-Scholes-Merton theoretical option premium floored at intrinsic + ₹0.50.">
+            <rect x="670" y="134" width="266" height="44" rx="10" fill="var(--teal-bg)" stroke="var(--teal)" stroke-width="1.5" />
+            <text x="803" y="154" text-anchor="middle" class="title">quote → quote_option()</text>
+            <text x="803" y="169" text-anchor="middle" class="sub">Black-Scholes-Merton LTP</text>
+          </g>
+          <g class="node" data-tag="open_order" data-title="execute_order(side='BUY')" data-detail="auto_trader.py:691 — Enters option position in Paper (8 bps slippage) or Live 5paisa mode.">
+            <rect x="670" y="188" width="266" height="44" rx="10" fill="var(--success-bg)" stroke="var(--success)" stroke-width="1.5" />
+            <text x="803" y="208" text-anchor="middle" class="title">open_order → BUY</text>
+            <text x="803" y="223" text-anchor="middle" class="sub">Paper sim or 5paisa place_order</text>
+          </g>
+          <g class="node" data-tag="close_order" data-title="execute_order(side='SELL')" data-detail="auto_trader.py:691 — Exits open option position in Paper (8 bps slippage) or Live 5paisa mode.">
+            <rect x="670" y="242" width="266" height="44" rx="10" fill="var(--warning-bg)" stroke="var(--warning)" stroke-width="1.5" />
+            <text x="803" y="262" text-anchor="middle" class="title">close_order → SELL</text>
+            <text x="803" y="277" text-anchor="middle" class="sub">Paper sim or 5paisa place_order</text>
+          </g>
+          <g class="node" data-tag="test_broker" data-title="test_broker(payload)" data-detail="auto_trader.py:768 — Initializes FivePaisaClient and runs jwt_validate(); returns boolean status only, never echoes secrets.">
+            <rect x="670" y="296" width="266" height="44" rx="10" fill="var(--purple-bg)" stroke="var(--purple)" stroke-width="1.5" />
+            <text x="803" y="316" text-anchor="middle" class="title">test_broker()</text>
+            <text x="803" y="331" text-anchor="middle" class="sub">5paisa session &amp; JWT check</text>
+          </g>
+          <g class="node" data-tag="Fallback" data-title="Unknown Action" data-detail="auto_trader.py:927 — Returns { ok: false, error: 'Unknown action: ...' }.">
+            <rect x="670" y="350" width="266" height="44" rx="10" fill="var(--error-bg)" stroke="var(--error)" stroke-width="1.5" />
+            <text x="803" y="370" text-anchor="middle" class="title">other → Unknown action</text>
+            <text x="803" y="385" text-anchor="middle" class="sub">ok=false error JSON</text>
+          </g>
+
+          <!-- Output -->
+          <g class="node" data-tag="Output" data-title="Single JSON Response" data-detail="auto_trader.py:928 — Prints exactly one serialized JSON document to stdout for tradingService.js to parse.">
+            <rect x="978" y="160" width="118" height="100" rx="16" fill="var(--success-bg)" stroke="var(--success)" stroke-width="1.8" />
+            <text x="1037" y="205" text-anchor="middle" class="title">stdout</text>
+            <text x="1037" y="223" text-anchor="middle" class="sub">Single JSON</text>
+          </g>
+        </svg>
+      </div>
+      <div class="inspector" id="insp-router">
+        <span class="inspector-tag">Tip</span>
+        <div class="inspector-body"><strong>Click any node above</strong><span>to inspect its stdin/stdout contract and action handler.</span></div>
+      </div>
+    </section>
+
+    <!-- 3. Signal Evaluation Pipeline -->
+    <section class="section-card" data-section="signal" id="sec-signal">
+      <div class="section-head">
+        <div>
+          <h2>3. Signal Evaluation Pipeline</h2>
+          <p>Spot-anchored breakout/rejection detection with smoothed resistance, ATR-scaled thresholds, <strong>Regime Filter</strong>, <strong>Triple-Barrier Targets</strong>, <strong>ML Meta-Labeling</strong>, News Gate, and <strong>Vol-Aware Sizing</strong>.</p>
+        </div>
+        <span class="file-pill mono">engine/auto_trader.py</span>
+      </div>
+      <div class="svg-wrap">
+        <svg class="flow-svg" viewBox="0 0 1120 1120" role="img" aria-label="Signal evaluation pipeline flowchart">
+          <defs>
+            <marker id="arr-sg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--muted-foreground)" />
+            </marker>
+          </defs>
+
+          <!-- Vertical arrows -->
+          <line x1="560" y1="112" x2="560" y2="136" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arr-sg)" />
+          <line x1="560" y1="192" x2="560" y2="218" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arr-sg)" />
+          <line x1="560" y1="274" x2="560" y2="300" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arr-sg)" />
+          <line x1="560" y1="636" x2="560" y2="660" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arr-sg)" />
+          <line x1="560" y1="758" x2="560" y2="782" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arr-sg)" />
+          <line x1="560" y1="842" x2="560" y2="868" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arr-sg)" />
+          <line x1="560" y1="926" x2="560" y2="952" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arr-sg)" />
+          <line x1="560" y1="1010" x2="560" y2="1036" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arr-sg)" />
+
+          <!-- Horizontal arrow between smoothing & thresholds -->
+          <line x1="540" y1="165" x2="578" y2="165" stroke="var(--muted-foreground)" stroke-width="1.6" marker-end="url(#arr-sg)" />
+          <!-- Arrows between quant gates -->
+          <line x1="378" y1="716" x2="402" y2="716" stroke="var(--muted-foreground)" stroke-width="1.5" marker-end="url(#arr-sg)" />
+          <line x1="716" y1="716" x2="740" y2="716" stroke="var(--muted-foreground)" stroke-width="1.5" marker-end="url(#arr-sg)" />
+          <!-- Arrows between post-signal gates -->
+          <line x1="715" y1="812" x2="748" y2="812" stroke="var(--muted-foreground)" stroke-width="1.5" marker-end="url(#arr-sg)" />
+
+          <!-- 1. Market Snapshot panel -->
+          <rect x="40" y="18" width="1040" height="94" rx="14" fill="var(--secondary)" fill-opacity="0.55" stroke="var(--border)" stroke-width="1.4" stroke-dasharray="6 4" />
+          <text x="60" y="38" class="group-title">Market Snapshot Source (gracefully falls back to stdlib simulation on missing deps or error)</text>
+
+          <g class="node" data-tag="Snapshot" data-title="_stdlib_market_snapshot()" data-detail="auto_trader.py:173 — Used when override_spot is supplied, engine.analyze cannot be imported, or live/5paisa snapshot throws.">
+            <rect x="60" y="48" width="305" height="50" rx="10" fill="var(--teal-bg)" stroke="var(--teal)" stroke-width="1.5" />
+            <text x="212" y="70" text-anchor="middle" class="title">override_spot / Fallback</text>
+            <text x="212" y="86" text-anchor="middle" class="sub">_stdlib_market_snapshot()</text>
+          </g>
+          <g class="node" data-tag="Live 5P" data-title="_snapshot_from_user_5paisa()" data-detail="auto_trader.py:337 — Fetches 180d 1D historical bars from user's authenticated 5paisa session and runs compute_indicators + analyze_levels.">
+            <rect x="402" y="48" width="316" height="50" rx="10" fill="var(--purple-bg)" stroke="var(--purple)" stroke-width="1.5" />
+            <text x="560" y="70" text-anchor="middle" class="title">source=5paisa + creds</text>
+            <text x="560" y="86" text-anchor="middle" class="sub">_snapshot_from_user_5paisa()</text>
+          </g>
+          <g class="node" data-tag="Full Engine" data-title="engine.analyze.run_analysis()" data-detail="auto_trader.py:253 — Runs full MarketScope technicals, S/R confluence zones, and option chain analysis (sample / live / nifty50_cache).">
+            <rect x="755" y="48" width="305" height="50" rx="10" fill="var(--accent)" stroke="var(--primary)" stroke-width="1.5" />
+            <text x="907" y="70" text-anchor="middle" class="title">sample / live / cache</text>
+            <text x="907" y="86" text-anchor="middle" class="sub">analyze_mod.run_analysis()</text>
+          </g>
+
+          <!-- 2. Smoothing & Thresholds -->
+          <g class="node" data-tag="Smoothing" data-title="Smoothed Resistance Tracking" data-detail="auto_trader.py:492 — Blends 0.7 × raw_res + 0.3 × prev_res if previous resistance is within 15% of current spot/level.">
+            <rect x="90" y="138" width="450" height="54" rx="12" fill="var(--accent)" stroke="var(--primary)" stroke-width="1.6" />
+            <text x="315" y="161" text-anchor="middle" class="title">Smooth Resistance</text>
+            <text x="315" y="178" text-anchor="middle" class="sub">0.7 × fresh + 0.3 × prior (reset if shift &gt; 15%)</text>
+          </g>
+          <g class="node" data-tag="Thresholds" data-title="Dynamic ATR or Static Thresholds" data-detail="auto_trader.py:418 — If use_dynamic_thresholds is true, scales bo_buf (0.10×ATR), rej_drop (0.22×ATR), and test_band (0.18×ATR) with safety clamps.">
+            <rect x="580" y="138" width="450" height="54" rx="12" fill="var(--accent)" stroke="var(--primary)" stroke-width="1.6" />
+            <text x="805" y="161" text-anchor="middle" class="title">ATR Dynamic / Static Thresholds</text>
+            <text x="805" y="178" text-anchor="middle" class="sub">bo_buf_pts • rej_drop_pts • test_band_pts</text>
+          </g>
+
+          <!-- 3. Latch & Direction -->
+          <g class="node" data-tag="Direction" data-title="Latch &amp; Direction Classification" data-detail="auto_trader.py:512 — Latches tested_resistance once spot &gt;= smoothed_res - test_band_pts. Classifies BULLISH / BEARISH / FLAT using slope_thresh=0.15% and min_signal_score.">
+            <rect x="140" y="220" width="840" height="54" rx="12" fill="var(--warning-bg)" stroke="var(--warning)" stroke-width="1.6" />
+            <text x="560" y="243" text-anchor="middle" class="title">Latch tested_resistance &amp; Classify Direction (0.15% slope + min_signal_score)</text>
+            <text x="560" y="260" text-anchor="middle" class="sub">BULLISH • BEARISH • FLAT   |   Compute breakout_triggered, rejection_triggered, near_resistance, near_support</text>
+          </g>
+
+          <!-- 4. 6-Rule Priority Cascade -->
+          <rect x="40" y="302" width="1040" height="334" rx="14" fill="var(--secondary)" fill-opacity="0.55" stroke="var(--border)" stroke-width="1.4" stroke-dasharray="6 4" />
+          <text x="60" y="322" class="group-title">6-Tier Signal Priority Cascade (first matching rule wins)</text>
+
+          <!-- R1 -->
+          <g class="node" data-tag="Rule 1" data-title="BREAKOUT → BUY_CE" data-detail="auto_trader.py:538 — Fires when strategy allows CE, direction is BULLISH, and spot &gt;= smoothed_res + bo_buf_pts.">
+            <rect x="60" y="336" width="1000" height="40" rx="9" fill="var(--card)" stroke="var(--success)" stroke-width="1.4" />
+            <rect x="72" y="344" width="44" height="24" rx="6" fill="var(--success)" />
+            <text x="94" y="360" text-anchor="middle" class="badge-text">R1</text>
+            <text x="132" y="360" class="title">can_buy_ce  &amp;  direction == BULLISH  &amp;  spot &gt;= smoothed_res + bo_buf_pts</text>
+            <rect x="850" y="344" width="196" height="24" rx="6" fill="var(--success-bg)" stroke="var(--success)" stroke-width="1" />
+            <text x="948" y="360" text-anchor="middle" class="title" style="fill:var(--success)">BUY_CE • BREAKOUT</text>
+          </g>
+
+          <!-- R2 -->
+          <g class="node" data-tag="Rule 2" data-title="REJECTION → BUY_PE" data-detail="auto_trader.py:543 — Fires when strategy allows PE, direction is BEARISH or FLAT, tested_resistance is True, and spot &lt;= smoothed_res - rej_drop_pts.">
+            <rect x="60" y="384" width="1000" height="40" rx="9" fill="var(--card)" stroke="var(--error)" stroke-width="1.4" />
+            <rect x="72" y="392" width="44" height="24" rx="6" fill="var(--error)" />
+            <text x="94" y="408" text-anchor="middle" class="badge-text">R2</text>
+            <text x="132" y="408" class="title">can_buy_pe  &amp;  BEARISH/FLAT  &amp;  tested_resistance  &amp;  spot &lt;= res - rej_drop_pts</text>
+            <rect x="850" y="392" width="196" height="24" rx="6" fill="var(--error-bg)" stroke="var(--error)" stroke-width="1" />
+            <text x="948" y="408" text-anchor="middle" class="title" style="fill:var(--error)">BUY_PE • REJECTION</text>
+          </g>
+
+          <!-- R3 -->
+          <g class="node" data-tag="Rule 3" data-title="TREND_CE → BUY_CE" data-detail="auto_trader.py:548 — Fires when strategy allows CE, BULLISH direction, not near resistance, and spot &gt;= prev_close.">
+            <rect x="60" y="432" width="1000" height="40" rx="9" fill="var(--card)" stroke="var(--success)" stroke-width="1.4" />
+            <rect x="72" y="440" width="44" height="24" rx="6" fill="var(--success)" />
+            <text x="94" y="456" text-anchor="middle" class="badge-text">R3</text>
+            <text x="132" y="456" class="title">can_buy_ce  &amp;  direction == BULLISH  &amp;  not near_resistance  &amp;  spot &gt;= prev_close</text>
+            <rect x="850" y="440" width="196" height="24" rx="6" fill="var(--success-bg)" stroke="var(--success)" stroke-width="1" />
+            <text x="948" y="456" text-anchor="middle" class="title" style="fill:var(--success)">BUY_CE • TREND_CE</text>
+          </g>
+
+          <!-- R4 -->
+          <g class="node" data-tag="Rule 4" data-title="TREND_PE → BUY_PE" data-detail="auto_trader.py:553 — Fires when strategy allows PE, BEARISH direction, not near support, and spot &lt; prev_close.">
+            <rect x="60" y="480" width="1000" height="40" rx="9" fill="var(--card)" stroke="var(--error)" stroke-width="1.4" />
+            <rect x="72" y="488" width="44" height="24" rx="6" fill="var(--error)" />
+            <text x="94" y="504" text-anchor="middle" class="badge-text">R4</text>
+            <text x="132" y="504" class="title">can_buy_pe  &amp;  direction == BEARISH  &amp;  not near_support  &amp;  spot &lt; prev_close</text>
+            <rect x="850" y="488" width="196" height="24" rx="6" fill="var(--error-bg)" stroke="var(--error)" stroke-width="1" />
+            <text x="948" y="504" text-anchor="middle" class="title" style="fill:var(--error)">BUY_PE • TREND_PE</text>
+          </g>
+
+          <!-- R5 -->
+          <g class="node" data-tag="Rule 5" data-title="BREAKDOWN → BUY_PE" data-detail="auto_trader.py:558 — Fires when strategy allows PE, spot &lt; support - bo_buf_pts, and trend_score &lt;= -1.">
+            <rect x="60" y="528" width="1000" height="40" rx="9" fill="var(--card)" stroke="var(--error)" stroke-width="1.4" />
+            <rect x="72" y="536" width="44" height="24" rx="6" fill="var(--error)" />
+            <text x="94" y="552" text-anchor="middle" class="badge-text">R5</text>
+            <text x="132" y="552" class="title">can_buy_pe  &amp;  spot &lt; sup_price - bo_buf_pts  &amp;  trend_score &lt;= -1</text>
+            <rect x="850" y="536" width="196" height="24" rx="6" fill="var(--error-bg)" stroke="var(--error)" stroke-width="1" />
+            <text x="948" y="552" text-anchor="middle" class="title" style="fill:var(--error)">BUY_PE • BREAKDOWN</text>
+          </g>
+
+          <!-- R6 -->
+          <g class="node" data-tag="Rule 6" data-title="SUPPORT_BOUNCE → BUY_CE" data-detail="auto_trader.py:563 — Fires when strategy allows CE, near_support is True, change_pct &gt;= -0.05%, and RSI &lt;= 44.">
+            <rect x="60" y="576" width="1000" height="40" rx="9" fill="var(--card)" stroke="var(--success)" stroke-width="1.4" />
+            <rect x="72" y="584" width="44" height="24" rx="6" fill="var(--success)" />
+            <text x="94" y="600" text-anchor="middle" class="badge-text">R6</text>
+            <text x="132" y="600" class="title">can_buy_ce  &amp;  near_support  &amp;  chg_pct &gt;= -0.05%  &amp;  RSI &lt;= 44</text>
+            <rect x="850" y="584" width="196" height="24" rx="6" fill="var(--success-bg)" stroke="var(--success)" stroke-width="1" />
+            <text x="948" y="600" text-anchor="middle" class="title" style="fill:var(--success)">BUY_CE • SUP_BOUNCE</text>
+          </g>
+
+          <!-- 5. Quant / ML Strategy Filters -->
+          <rect x="40" y="660" width="1040" height="98" rx="14" fill="var(--purple-bg)" fill-opacity="0.45" stroke="var(--purple)" stroke-width="1.4" stroke-dasharray="6 4" />
+          <text x="60" y="680" class="group-title">Quant &amp; ML Strategy Filters (individually selectable or via ML_META_STRATEGY preset)</text>
+
+          <g class="node" data-tag="Regime Gate" data-title="Market Regime Filter (Strategy 1)" data-detail="auto_trader.py:482 — Classifies TRENDING_BULL, TRENDING_BEAR, RANGE_BOUND, or HIGH_VOL_SHOCK. Blocks breakouts in chop, counter-trend trades, and pauses in shocks (REGIME_BLOCKED).">
+            <rect x="60" y="690" width="318" height="54" rx="10" fill="var(--warning-bg)" stroke="var(--warning)" stroke-width="1.6" />
+            <text x="219" y="713" text-anchor="middle" class="title">1. Market Regime Filter</text>
+            <text x="219" y="730" text-anchor="middle" class="sub">Bull / Bear / Range / Shock → REGIME_BLOCKED</text>
+          </g>
+          <g class="node" data-tag="Triple-Barrier" data-title="Triple-Barrier Targets (Strategy 3)" data-detail="auto_trader.py:554 — Frames Take-Profit, Stop-Loss, and vertical Time-Stop barriers (tb_horizon_bars × 15m). Feeds meta-labeler labels &amp; triggers TIME_STOP exits.">
+            <rect x="402" y="690" width="314" height="54" rx="10" fill="var(--teal-bg)" stroke="var(--teal)" stroke-width="1.6" />
+            <text x="559" y="713" text-anchor="middle" class="title">3. Triple-Barrier Targets</text>
+            <text x="559" y="730" text-anchor="middle" class="sub">TP / SL / Time-Stop (horizon × 15m)</text>
+          </g>
+          <g class="node" data-tag="Meta-Label" data-title="ML Meta-Labeling Filter (Strategy 2)" data-detail="auto_trader.py:726 — Walk-forward sklearn GB/LogReg on triple-barrier labels (when installed) or calibrated stdlib logistic fallback. Blocks entries below meta_min_prob (META_FILTERED).">
+            <rect x="740" y="690" width="320" height="54" rx="10" fill="var(--purple-bg)" stroke="var(--purple)" stroke-width="1.6" />
+            <text x="900" y="713" text-anchor="middle" class="title">2. ML Meta-Labeling Filter</text>
+            <text x="900" y="730" text-anchor="middle" class="sub">win_prob &lt; meta_min_prob → META_FILTERED</text>
+          </g>
+
+          <!-- 6. Post-signal gates -->
+          <g class="node" data-tag="Default" data-title="No Rule Matched → HOLD" data-detail="auto_trader.py:1004 — Keeps recommended_action=HOLD and signal_kind=NONE when none of R1–R6 trigger.">
+            <rect x="60" y="784" width="305" height="58" rx="12" fill="var(--secondary)" stroke="var(--border)" stroke-width="1.5" />
+            <text x="212" y="809" text-anchor="middle" class="title">Default: HOLD (NONE)</text>
+            <text x="212" y="826" text-anchor="middle" class="sub">When no R1–R6 rule matches</text>
+          </g>
+          <g class="node" data-tag="News Gate" data-title="Optional News Sentiment Gate" data-detail="auto_trader.py:448 — Blocks trade (NEWS_BLOCKED) on sentiment spike (count &gt;= 8 &amp; |score| &gt;= 0.45) or counter-news (CE vs BEAR, PE vs BULL).">
+            <rect x="405" y="784" width="310" height="58" rx="12" fill="var(--warning-bg)" stroke="var(--warning)" stroke-width="1.6" />
+            <text x="560" y="809" text-anchor="middle" class="title">Optional News Gate</text>
+            <text x="560" y="826" text-anchor="middle" class="sub">Spike or counter-news → NEWS_BLOCKED</text>
+          </g>
+          <g class="node" data-tag="Type Filter" data-title="Explicit option_type Restriction" data-detail="auto_trader.py:1091 — If user locked option_type to CE or PE and signal favors the opposite side, sets HOLD (allowed_by_selection=false).">
+            <rect x="750" y="784" width="310" height="58" rx="12" fill="var(--warning-bg)" stroke="var(--warning)" stroke-width="1.6" />
+            <text x="905" y="809" text-anchor="middle" class="title">Option-Type Filter</text>
+            <text x="905" y="826" text-anchor="middle" class="sub">Locked CE/PE mismatch → HOLD</text>
+          </g>
+
+          <!-- 7. Contract Selection -->
+          <g class="node" data-tag="Contract" data-title="Strike, Expiry &amp; Black-Scholes Price" data-detail="auto_trader.py:1097 — Uses selected_strike or ATM/ITM1/OTM1/OTM2, selected_expiry or next Wed (BankNifty)/Thu, prices with Black-Scholes-Merton (overridden by live option_chain LTP if &gt; 0).">
+            <rect x="140" y="870" width="840" height="56" rx="12" fill="var(--teal-bg)" stroke="var(--teal)" stroke-width="1.6" />
+            <text x="560" y="894" text-anchor="middle" class="title">Contract Selection &amp; Option Pricing (Strike + Weekly Expiry + BSM/LTP)</text>
+            <text x="560" y="911" text-anchor="middle" class="sub">selected_strike or ATM/ITM1/OTM1/OTM2  •  selected_expiry or Wed/Thu  •  chain LTP override</text>
+          </g>
+
+          <!-- 8. Vol-Aware Sizing & Dynamic Stops -->
+          <g class="node" data-tag="Vol Sizing" data-title="Volatility-Aware Sizing &amp; Dynamic Stops (Strategy 4)" data-detail="auto_trader.py:835 — Scales lot count inversely with ATR/IV volatility and meta confidence (never exceeds max lots), and adapts SL/TGT while preserving R:R &gt;= 1.35.">
+            <rect x="140" y="954" width="840" height="56" rx="12" fill="var(--accent)" stroke="var(--primary)" stroke-width="1.6" />
+            <text x="560" y="978" text-anchor="middle" class="title">4. Volatility-Aware Sizing &amp; Dynamic Stops</text>
+            <text x="560" y="995" text-anchor="middle" class="sub">Inverse-vol × confidence lots (1..max)  •  Risk % equity budget  •  Dynamic SL/TGT</text>
+          </g>
+
+          <!-- 9. Return JSON -->
+          <g class="node" data-tag="Output" data-title="Complete Signal JSON Payload" data-detail="Returns ok=true, action, signal_kind, regime_state, meta_label, triple_barrier, sizing, news_gate, thresholds, reason &amp; recommended_contract.">
+            <rect x="140" y="1038" width="840" height="56" rx="14" fill="var(--success-bg)" stroke="var(--success)" stroke-width="1.8" />
+            <text x="560" y="1062" text-anchor="middle" class="title">Return Signal + Quant Metadata JSON</text>
+            <text x="560" y="1079" text-anchor="middle" class="sub">regime_state • meta_label • triple_barrier • sizing • news_gate • recommended_contract</text>
+          </g>
+        </svg>
+      </div>
+      <div class="inspector" id="insp-signal">
+        <span class="inspector-tag">Tip</span>
+        <div class="inspector-body"><strong>Click any rule or stage above</strong><span>to inspect its exact condition and line number.</span></div>
+      </div>
+    </section>
+
+    <!-- 4. Order Execution -->
+    <section class="section-card" data-section="order" id="sec-order">
+      <div class="section-head">
+        <div>
+          <h2>4. Order Execution (Paper vs. Live 5paisa)</h2>
+          <p>Handles both <code>open_order</code> (<code>BUY</code>) and <code>close_order</code> (<code>SELL</code>) with identical fee estimation and per-user broker isolation.</p>
+        </div>
+        <span class="file-pill mono">engine/auto_trader.py:691</span>
+      </div>
+      <div class="svg-wrap">
+        <svg class="flow-svg" viewBox="0 0 1120 600" role="img" aria-label="Order execution flowchart">
+          <defs>
+            <marker id="arr-od" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--muted-foreground)" />
+            </marker>
+            <marker id="arr-od-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--error)" />
+            </marker>
+          </defs>
+
+          <!-- Top flow -->
+          <line x1="560" y1="74" x2="560" y2="104" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arr-od)" />
+          <path d="M 460 130 L 270 130 L 270 190" fill="none" stroke="var(--teal)" stroke-width="1.8" marker-end="url(#arr-od)" />
+          <text x="365" y="122" text-anchor="middle" class="edge-label">paper</text>
+          <path d="M 660 130 L 810 130 L 810 190" fill="none" stroke="var(--purple)" stroke-width="1.8" marker-end="url(#arr-od)" />
+          <text x="735" y="122" text-anchor="middle" class="edge-label">live</text>
+
+          <!-- Paper track container -->
+          <rect x="44" y="192" width="452" height="378" rx="16" fill="var(--secondary)" fill-opacity="0.5" stroke="var(--teal)" stroke-width="1.5" stroke-dasharray="6 4" />
+          <text x="66" y="216" class="group-title">Paper Mode (Simulated Fill)</text>
+
+          <line x1="270" y1="292" x2="270" y2="322" stroke="var(--muted-foreground)" stroke-width="1.7" marker-end="url(#arr-od)" />
+          <line x1="270" y1="378" x2="270" y2="408" stroke="var(--muted-foreground)" stroke-width="1.7" marker-end="url(#arr-od)" />
+          <line x1="270" y1="464" x2="270" y2="494" stroke="var(--muted-foreground)" stroke-width="1.7" marker-end="url(#arr-od)" />
+
+          <!-- Live track container -->
+          <rect x="536" y="192" width="540" height="378" rx="16" fill="var(--secondary)" fill-opacity="0.5" stroke="var(--purple)" stroke-width="1.5" stroke-dasharray="6 4" />
+          <text x="558" y="216" class="group-title">Live Mode (User&apos;s Own 5paisa Account)</text>
+
+          <line x1="726" y1="280" x2="726" y2="300" stroke="var(--muted-foreground)" stroke-width="1.6" marker-end="url(#arr-od)" />
+          <line x1="726" y1="354" x2="726" y2="374" stroke="var(--muted-foreground)" stroke-width="1.6" marker-end="url(#arr-od)" />
+          <line x1="726" y1="426" x2="726" y2="446" stroke="var(--muted-foreground)" stroke-width="1.6" marker-end="url(#arr-od)" />
+          <line x1="726" y1="498" x2="726" y2="514" stroke="var(--muted-foreground)" stroke-width="1.6" marker-end="url(#arr-od)" />
+
+          <!-- Live error branches -->
+          <line x1="888" y1="256" x2="914" y2="256" stroke="var(--error)" stroke-width="1.5" marker-end="url(#arr-od-red)" />
+          <line x1="888" y1="400" x2="914" y2="400" stroke="var(--error)" stroke-width="1.5" marker-end="url(#arr-od-red)" />
+          <line x1="888" y1="534" x2="914" y2="534" stroke="var(--error)" stroke-width="1.5" marker-end="url(#arr-od-red)" />
+
+          <!-- Entry node -->
+          <g class="node" data-tag="Entry" data-title="execute_order(payload, side)" data-detail="auto_trader.py:691 — Shared entry point for open_order (BUY) and close_order (SELL).">
+            <rect x="370" y="22" width="380" height="52" rx="26" fill="var(--accent)" stroke="var(--primary)" stroke-width="1.8" />
+            <text x="560" y="45" text-anchor="middle" class="title">execute_order(payload, side)</text>
+            <text x="560" y="61" text-anchor="middle" class="sub">side = BUY (open_order) or SELL (close_order)</text>
+          </g>
+          <g class="node" data-tag="Switch" data-title="Execution Mode Branch" data-detail="Routes to paper simulation (default) or live 5paisa OpenAPI execution.">
+            <rect x="460" y="106" width="200" height="48" rx="12" fill="var(--warning-bg)" stroke="var(--warning)" stroke-width="1.6" />
+            <text x="560" y="135" text-anchor="middle" class="title">payload.mode?</text>
+          </g>
+
+          <!-- Paper nodes -->
+          <g class="node" data-tag="Slippage" data-title="Apply 8 bps Slippage" data-detail="auto_trader.py:702 — Adds 0.08% on BUY fills and subtracts 0.08% on SELL fills, floored at ₹0.50.">
+            <rect x="86" y="236" width="368" height="56" rx="12" fill="var(--card)" stroke="var(--teal)" stroke-width="1.5" />
+            <text x="270" y="260" text-anchor="middle" class="title">Apply 8 bps Slippage</text>
+            <text x="270" y="277" text-anchor="middle" class="sub">BUY: price × 1.0008 • SELL: price × 0.9992 (floor ₹0.50)</text>
+          </g>
+          <g class="node" data-tag="Fees" data-title="estimate_fees(fill, quantity)" data-detail="auto_trader.py:165 — Models ₹20 flat brokerage + 0.08% turnover tax (exchange/STT/GST estimate).">
+            <rect x="86" y="324" width="368" height="54" rx="12" fill="var(--card)" stroke="var(--teal)" stroke-width="1.5" />
+            <text x="270" y="347" text-anchor="middle" class="title">estimate_fees(fill, quantity)</text>
+            <text x="270" y="364" text-anchor="middle" class="sub">₹20 flat brokerage + 0.08% turnover taxes</text>
+          </g>
+          <g class="node" data-tag="Order ID" data-title="Generate Synthetic Order ID" data-detail="auto_trader.py:710 — Uses PAPER-&lt;epoch_ms&gt; so paper trades are clearly separated from live broker orders.">
+            <rect x="86" y="410" width="368" height="54" rx="12" fill="var(--card)" stroke="var(--teal)" stroke-width="1.5" />
+            <text x="270" y="433" text-anchor="middle" class="title">Generate Order ID</text>
+            <text x="270" y="450" text-anchor="middle" class="sub">PAPER-&lt;timestamp_ms&gt;</text>
+          </g>
+          <g class="node" data-tag="Success" data-title="Paper Fill Complete" data-detail="Returns ok=true, broker=paper, fill_price, fees, and status=FILLED.">
+            <rect x="86" y="496" width="368" height="52" rx="12" fill="var(--success-bg)" stroke="var(--success)" stroke-width="1.8" />
+            <text x="270" y="519" text-anchor="middle" class="title">ok=true • broker=paper • FILLED</text>
+            <text x="270" y="536" text-anchor="middle" class="sub">Returns fill_price, quantity &amp; fees</text>
+          </g>
+
+          <!-- Live nodes -->
+          <g class="node" data-tag="Auth Check" data-title="Check Per-User Broker Credentials" data-detail="auto_trader.py:720 — Never reads global .env; requires decrypted per-user 5paisa creds passed on stdin.">
+            <rect x="564" y="232" width="324" height="48" rx="11" fill="var(--warning-bg)" stroke="var(--warning)" stroke-width="1.5" />
+            <text x="726" y="254" text-anchor="middle" class="title">broker_credentials linked?</text>
+            <text x="726" y="269" text-anchor="middle" class="sub">Per-user encrypted vault only</text>
+          </g>
+          <g class="node" data-tag="Error" data-title="Missing Broker Credentials" data-detail="Returns ok=false prompting user to link 5paisa keys under Broker &amp; Billing.">
+            <rect x="916" y="236" width="144" height="40" rx="9" fill="var(--error-bg)" stroke="var(--error)" stroke-width="1.4" />
+            <text x="988" y="260" text-anchor="middle" class="title">ok=false</text>
+          </g>
+
+          <g class="node" data-tag="Session" data-title="_build_user_5paisa_client()" data-detail="auto_trader.py:287 — Authenticates via access_token first, then OAuth response_token, then PIN + TOTP secret.">
+            <rect x="564" y="302" width="324" height="52" rx="11" fill="var(--purple-bg)" stroke="var(--purple)" stroke-width="1.5" />
+            <text x="726" y="324" text-anchor="middle" class="title">_build_user_5paisa_client()</text>
+            <text x="726" y="341" text-anchor="middle" class="sub">access_token → OAuth → PIN + TOTP</text>
+          </g>
+
+          <g class="node" data-tag="Resolve" data-title="_resolve_option_scrip_5paisa()" data-detail="auto_trader.py:390 — Looks up nearest expiry option chain on 5paisa and matches closest strike + CPType.">
+            <rect x="564" y="376" width="324" height="50" rx="11" fill="var(--card)" stroke="var(--purple)" stroke-width="1.5" />
+            <text x="726" y="398" text-anchor="middle" class="title">Resolve F&amp;O ScripCode</text>
+            <text x="726" y="414" text-anchor="middle" class="sub">Nearest expiry option chain lookup</text>
+          </g>
+          <g class="node" data-tag="Error" data-title="ScripCode Not Found" data-detail="Returns ok=false if the contract strike cannot be resolved on 5paisa's option chain.">
+            <rect x="916" y="380" width="144" height="40" rx="9" fill="var(--error-bg)" stroke="var(--error)" stroke-width="1.4" />
+            <text x="988" y="404" text-anchor="middle" class="title">No ScripCode</text>
+          </g>
+
+          <g class="node" data-tag="Order" data-title="client.place_order()" data-detail="auto_trader.py:735 — Submits market intraday F&amp;O order: OrderType=B/S, Exchange=N, ExchangeType=D, Price=0, IsIntraday=True.">
+            <rect x="564" y="448" width="324" height="50" rx="11" fill="var(--purple-bg)" stroke="var(--purple)" stroke-width="1.5" />
+            <text x="726" y="470" text-anchor="middle" class="title">client.place_order()</text>
+            <text x="726" y="486" text-anchor="middle" class="sub">OrderType=B/S • N/D • Price=0 • Intraday</text>
+          </g>
+
+          <g class="node" data-tag="Result" data-title="Verify body.Status == 0" data-detail="auto_trader.py:745 — Returns BrokerOrderID / ExchOrderID and status=SUBMITTED with estimated fees when Status is 0 or omitted.">
+            <rect x="564" y="516" width="324" height="38" rx="11" fill="var(--success-bg)" stroke="var(--success)" stroke-width="1.8" />
+            <text x="726" y="539" text-anchor="middle" class="title">Status == 0 → SUBMITTED + OrderID</text>
+          </g>
+          <g class="node" data-tag="Rejected" data-title="Broker Rejected Order" data-detail="Returns ok=false with 5paisa body.Message or exception string.">
+            <rect x="916" y="515" width="144" height="40" rx="9" fill="var(--error-bg)" stroke="var(--error)" stroke-width="1.4" />
+            <text x="988" y="539" text-anchor="middle" class="title">Rejected</text>
+          </g>
+        </svg>
+      </div>
+      <div class="inspector" id="insp-order">
+        <span class="inspector-tag">Tip</span>
+        <div class="inspector-body"><strong>Click any node above</strong><span>to inspect slippage, fee modeling, or 5paisa order parameters.</span></div>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <div>MarketScope • Offline Auto-Trader Reference • Zero external CDN dependencies</div>
+      <div class="footer-links">
+        <a href="../engine/auto_trader.py">engine/auto_trader.py</a>
+        <a href="../server/tradingService.js">server/tradingService.js</a>
+        <a href="marketscope_guide.html">marketscope_guide.html</a>
+        <a href="marketscope_features.html">marketscope_features.html</a>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      // Theme toggle (persisted)
+      var root = document.documentElement;
+      var themeBtn = document.getElementById('themeToggle');
+      function applyTheme(mode) {
+        if (mode === 'dark') {
+          root.setAttribute('data-theme', 'dark');
+          themeBtn.textContent = 'Light Mode';
+        } else {
+          root.removeAttribute('data-theme');
+          themeBtn.textContent = 'Dark Mode';
+        }
+      }
+      var saved = null;
+      try { saved = localStorage.getItem('ms_doc_theme'); } catch (e) {}
+      if (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        saved = 'dark';
+      }
+      applyTheme(saved || 'light');
+      themeBtn.addEventListener('click', function () {
+        var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        applyTheme(next);
+        try { localStorage.setItem('ms_doc_theme', next); } catch (e) {}
+      });
+
+      // Tabs
+      var tabBtns = document.querySelectorAll('.tab-btn');
+      var sections = document.querySelectorAll('.section-card[data-section]');
+      tabBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var target = btn.getAttribute('data-target');
+          tabBtns.forEach(function (b) { b.setAttribute('aria-selected', String(b === btn)); });
+          sections.forEach(function (sec) {
+            var show = target === 'all' || sec.getAttribute('data-section') === target;
+            sec.classList.toggle('hidden', !show);
+          });
+        });
+      });
+
+      // Interactive node inspector
+      sections.forEach(function (sec) {
+        var key = sec.getAttribute('data-section');
+        var inspector = document.getElementById('insp-' + key);
+        if (!inspector) return;
+        var nodes = sec.querySelectorAll('.node');
+        nodes.forEach(function (node) {
+          node.addEventListener('click', function () {
+            nodes.forEach(function (n) { n.classList.remove('active'); });
+            node.classList.add('active');
+            var tag = node.getAttribute('data-tag') || 'Detail';
+            var title = node.getAttribute('data-title') || '';
+            var detail = node.getAttribute('data-detail') || '';
+            inspector.innerHTML = '';
+            var tagEl = document.createElement('span');
+            tagEl.className = 'inspector-tag';
+            tagEl.textContent = tag;
+            var bodyEl = document.createElement('div');
+            bodyEl.className = 'inspector-body';
+            var strongEl = document.createElement('strong');
+            strongEl.textContent = title;
+            var spanEl = document.createElement('span');
+            spanEl.textContent = detail;
+            bodyEl.appendChild(strongEl);
+            bodyEl.appendChild(spanEl);
+            inspector.appendChild(tagEl);
+            inspector.appendChild(bodyEl);
+          });
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MarketScope — Interactive Capability Showcase</title>
+  <style>
+    :root {
+      --background: #f4f6fa;
+      --card: #ffffff;
+      --foreground: #0f172a;
+      --muted-foreground: #475569;
+      --border: #dbe2ec;
+      --primary: #6d28d9;
+      --primary-foreground: #ffffff;
+      --secondary: #f1f5f9;
+      --secondary-foreground: #1e293b;
+      --accent: #7c3aed;
+      --link: #2563eb;
+      --success: #059669;
+      --warning: #d97706;
+      --error: #dc2626;
+      --chart-1: #6d28d9;
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+    }
+    [data-theme="dark"] {
+      --background: #0b1120;
+      --card: #111827;
+      --foreground: #f1f5f9;
+      --muted-foreground: #94a3b8;
+      --border: #1e293b;
+      --primary: #8b5cf6;
+      --primary-foreground: #ffffff;
+      --secondary: #1e293b;
+      --secondary-foreground: #e2e8f0;
+      --accent: #a78bfa;
+      --link: #60a5fa;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --error: #f87171;
+      --chart-1: #8b5cf6;
+      --shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--background);
+      color: var(--foreground);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    h1, h2, h3, p, ul { margin: 0; }
+    ul { list-style: none; padding: 0; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.92em;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: var(--background);
+      border: 1px solid var(--border);
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .wrap {
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 20px 16px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: var(--shadow);
+      min-width: 0;
+    }
+    .subcard {
+      background: var(--background);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      min-width: 0;
+    }
+    .header-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      flex: 1 1 360px;
+      min-width: 0;
+    }
+    .brand-mark {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: var(--primary);
+      color: var(--primary-foreground);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .title-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+    h2 { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+    h3 { font-size: 14px; font-weight: 700; }
+    .muted { color: var(--muted-foreground); }
+    .text-xs { font-size: 12px; }
+    .text-sm { font-size: 13.5px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--secondary);
+      color: var(--secondary-foreground);
+      white-space: nowrap;
+    }
+    .pill-success { color: var(--success); border-color: var(--success); background: var(--card); }
+    .pill-warning { color: var(--warning); border-color: var(--warning); background: var(--card); }
+    .pill-error { color: var(--error); border-color: var(--error); background: var(--card); }
+    .pill-primary { color: var(--primary); border-color: var(--primary); background: var(--card); }
+    .header-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(74px, 1fr));
+      gap: 8px;
+      text-align: center;
+    }
+    .kpi-mini {
+      background: var(--background);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 12px;
+    }
+    .kpi-mini strong { display: block; font-size: 18px; font-weight: 800; }
+    .kpi-mini span { font-size: 11.5px; color: var(--muted-foreground); }
+    .btn {
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--foreground);
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .btn:hover { background: var(--secondary); }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-foreground);
+    }
+    .btn-primary:hover { opacity: 0.92; background: var(--primary); }
+    .btn-danger-outline { border-color: var(--error); color: var(--error); }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      white-space: nowrap;
+    }
+    .tab-btn {
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 9px 15px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--foreground);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .tab-btn[aria-selected="true"] {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-foreground);
+    }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .grid-matrix { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; }
+    .grid-sim { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 14px; }
+    .stack { display: flex; flex-direction: column; gap: 14px; }
+    .stack-sm { display: flex; flex-direction: column; gap: 8px; }
+    .step-badge {
+      width: 26px; height: 26px; border-radius: 999px;
+      background: var(--primary); color: var(--primary-foreground);
+      font-size: 12px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .row-between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 480px; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted-foreground); font-size: 12px; font-weight: 700; }
+    td.center, th.center { text-align: center; }
+    .yes { color: var(--success); font-weight: 700; }
+    .owner-only { color: var(--primary); font-weight: 700; }
+    .bullet-list li { display: flex; gap: 9px; align-items: flex-start; font-size: 12.5px; color: var(--muted-foreground); }
+    .bullet-dot { width: 7px; height: 7px; border-radius: 999px; margin-top: 6px; flex-shrink: 0; }
+    .field label { display: block; font-size: 12px; font-weight: 600; color: var(--muted-foreground); margin-bottom: 4px; }
+    select {
+      width: 100%;
+      font-family: inherit;
+      font-size: 12.5px;
+      padding: 7px 9px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--background);
+      color: var(--foreground);
+    }
+    input[type="range"] { width: 100%; accent-color: var(--primary); }
+    .preset-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .preset-row .btn { font-size: 12px; padding: 5px 10px; border-radius: 8px; }
+    .svg-wrap { overflow-x: auto; width: 100%; }
+    svg.diagram { width: 100%; min-width: 460px; height: auto; display: block; }
+    .gate-btn {
+      text-align: left;
+      font-family: inherit;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--background);
+      color: var(--foreground);
+      cursor: pointer;
+    }
+    .gate-btn.active {
+      border-color: var(--primary);
+      background: var(--secondary);
+    }
+    .gate-top { display: flex; justify-content: space-between; gap: 8px; align-items: center; margin-bottom: 4px; }
+    .gate-code { font-size: 11.5px; color: var(--primary); font-weight: 700; }
+    .watcher-box {
+      background: var(--card);
+      border: 1.5px solid var(--warning);
+      border-radius: 16px;
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.22); opacity: 0.7; }
+    }
+    .watcher-dot {
+      width: 10px; height: 10px; border-radius: 999px;
+      margin-top: 5px; flex-shrink: 0;
+      animation: pulseDot 1.6s ease-in-out infinite;
+    }
+    .stat-tile strong { display: block; margin-top: 3px; font-size: 13.5px; }
+    .dashed-card { border-style: dashed; }
+    .summary-chips { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12.5px; }
+    .summary-chip {
+      padding: 6px 11px;
+      border-radius: 9px;
+      background: var(--background);
+      border: 1px solid var(--border);
+    }
+    [hidden] { display: none !important; }
+    @media (max-width: 960px) {
+      .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-matrix, .grid-sim { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 600px) {
+      .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr; }
+    }
+    @media print {
+      .tabs, #themeToggle { display: none !important; }
+      [data-panel] { display: block !important; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- Header -->
+    <header class="card">
+      <div class="header-row">
+        <div class="brand-row">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline>
+              <polyline points="16 7 22 7 22 13"></polyline>
+            </svg>
+          </div>
+          <div>
+            <div class="title-line">
+              <h1>MarketScope</h1>
+              <span class="pill">Offline Interactive Showcase</span>
+            </div>
+            <p class="text-sm muted" style="margin-top:4px;">
+              Guided NIFTY, BankNIFTY, Stocks &amp; Options decision platform with live 5paisa feed sharing, quant/ML filters, option-chain safety gates, and automated risk protection.
+            </p>
+          </div>
+        </div>
+        <div class="header-right">
+          <div class="kpi-strip">
+            <div class="kpi-mini"><strong class="mono">5</strong><span>Strategies</span></div>
+            <div class="kpi-mini"><strong class="mono">9</strong><span>Safety Gates</span></div>
+            <div class="kpi-mini"><strong class="mono">17</strong><span>Quant Params</span></div>
+          </div>
+          <button id="themeToggle" type="button" class="btn" aria-label="Toggle Light/Dark theme">Dark Mode</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Tabs -->
+    <nav class="tabs" role="tablist" aria-label="Capability sections">
+      <button type="button" role="tab" aria-selected="true" data-tab="overview" class="tab-btn">1. Overview &amp; Workflow</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="simulator" class="tab-btn">2. Live Watcher &amp; Trigger Sim</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="strategies" class="tab-btn">3. Strategies &amp; Option Gates</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="risk" class="tab-btn">4. Risk Lock &amp; Architecture</button>
+    </nav>
+
+    <!-- TAB 1: OVERVIEW -->
+    <section data-panel="overview" class="stack">
+      <div class="card stack">
+        <div>
+          <h2>End-to-End Guided Trading Workflow</h2>
+          <p class="text-sm muted">Every automated or manual trade passes through four structured stages before capital is risked.</p>
+        </div>
+        <div class="grid-4">
+          <div class="subcard stack-sm">
+            <div class="row-between"><span class="step-badge">1</span><span class="text-xs" style="color:var(--success);font-weight:700;">Live / Shared</span></div>
+            <h3>Market Data &amp; Levels</h3>
+            <p class="text-xs muted">Streams 5paisa OpenAPI, Yahoo Live, or demo data for NIFTY 50, BankNIFTY, Reliance, HDFC Bank, Infosys, TCS, or custom tickers/CSV with EMA 20/50, ATR, and S/R confluence zones.</p>
+          </div>
+          <div class="subcard stack-sm">
+            <div class="row-between"><span class="step-badge">2</span><span class="text-xs" style="color:var(--accent);font-weight:700;">AI + Regime</span></div>
+            <h3>Sentiment &amp; Regime</h3>
+            <p class="text-xs muted">Combines market news sentiment, directional trend score, RSI, and volatility regime (<code>TRENDING_BULL</code>, <code>TRENDING_BEAR</code>, <code>RANGE_BOUND</code>) to filter noisy mid-range trades.</p>
+          </div>
+          <div class="subcard stack-sm">
+            <div class="row-between"><span class="step-badge">3</span><span class="text-xs" style="color:var(--warning);font-weight:700;">2x–3x Verified</span></div>
+            <h3>Strategy &amp; Option Gates</h3>
+            <p class="text-xs muted">Evaluates option chain Greeks, IV, PCR, DTE-normalized OI buildup, straddle-pinning, and theta bleed, then confirms 2 consecutive checks (3 for Conservative) before entering.</p>
+          </div>
+          <div class="subcard stack-sm">
+            <div class="row-between"><span class="step-badge">4</span><span class="text-xs" style="color:var(--link);font-weight:700;">Auto-Protected</span></div>
+            <h3>Live Watcher &amp; Risk Lock</h3>
+            <p class="text-xs muted">Persistent pulsing Waiting Thread banner with live heartbeat, <strong>Stop Waiting</strong>, and <strong>Switch Strategy</strong> buttons. Protects gains with SL, Trailing SL, and Profit Drop Exit (10–25%).</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-matrix">
+        <div class="card stack-sm">
+          <div class="row-between">
+            <h2>Role-Based Access &amp; Capabilities</h2>
+            <span class="text-xs muted">Built-in security &amp; owner isolation</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Capability</th>
+                  <th class="center">Free User</th>
+                  <th class="center">Pro User</th>
+                  <th class="center">Owner Account</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>Guided App Dashboard &amp; Charts</td><td class="center yes">Yes</td><td class="center yes">Yes</td><td class="center yes">Yes</td></tr>
+                <tr><td>Shared 5paisa Live Market Feed (read-only)</td><td class="center yes">When active</td><td class="center yes">When active</td><td class="center yes">Starts feed</td></tr>
+                <tr><td>Paper Trading &amp; PnL Curve</td><td class="center yes">Yes</td><td class="center yes">Yes</td><td class="center yes">Yes</td></tr>
+                <tr><td>ML Models &amp; Live Option Chain Analytics</td><td class="center muted">Locked</td><td class="center yes">Unlocked</td><td class="center yes">Unlocked</td></tr>
+                <tr><td>Live 5paisa Broker Order Execution</td><td class="center muted">Blocked</td><td class="center muted">Blocked</td><td class="center owner-only">Owner Only</td></tr>
+                <tr><td>Broker Vault &amp; Admin Console</td><td class="center muted">No</td><td class="center muted">No</td><td class="center owner-only">Owner Only</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card stack-sm">
+          <h2>Additional Built-In Modules</h2>
+          <ul class="bullet-list stack-sm">
+            <li><span class="bullet-dot" style="background:var(--primary);"></span><span><strong style="color:var(--foreground);">NIFTY Advisor Tab:</strong> Enriched S2–R3 levels, news drivers, ATM Option Plan, and stock triggers with automatic live fallback.</span></li>
+            <li><span class="bullet-dot" style="background:var(--success);"></span><span><strong style="color:var(--foreground);">One-Click Choppy Preset:</strong> Configures <code>REGIME_ADAPTIVE</code>, <code>ITM1</code>, 1 lot, 12/20/8% SL/TGT/Trail, 10% Profit Drop Exit, and 5-bar Time-Stop.</span></li>
+            <li><span class="bullet-dot" style="background:var(--warning);"></span><span><strong style="color:var(--foreground);">Manual Maturity Picker:</strong> Choose exact weekly/monthly option expiry before running strategies—no blind auto-firing.</span></li>
+            <li><span class="bullet-dot" style="background:var(--link);"></span><span><strong style="color:var(--foreground);">Refresh Current PnL:</strong> Instant mark-to-market refresh button on both Dashboard and Trade Log.</span></li>
+            <li><span class="bullet-dot" style="background:var(--accent);"></span><span><strong style="color:var(--foreground);">Self-Learning Loop:</strong> Periodically retrains from closed trades to adapt entry quality per regime and symbol.</span></li>
+            <li><span class="bullet-dot" style="background:var(--error);"></span><span><strong style="color:var(--foreground);">Kill Switch &amp; Daily Loss Cap:</strong> Instant safety halt plus max trades per session, cooldown timers, and square-off cutoff.</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: LIVE WATCHER & TRIGGER SIMULATOR -->
+    <section data-panel="simulator" class="stack" hidden>
+      <div id="simWatcherBanner" class="watcher-box"></div>
+
+      <div class="grid-sim">
+        <div class="card stack">
+          <div>
+            <h2>Simulate Market Conditions</h2>
+            <p class="text-xs muted">Move the sliders to see how the waiting thread latches <code>tested=True</code> and decides <code>HOLD</code> vs <code>BUY_CE</code> vs <code>BUY_PE</code>.</p>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="simStrategy">Strategy</label>
+              <select id="simStrategy">
+                <option value="AUTO_SWITCH_CE_PE">Auto Switch CE/PE</option>
+                <option value="REGIME_ADAPTIVE">Regime Adaptive</option>
+                <option value="ML_META_STRATEGY">ML Quant Stack</option>
+                <option value="BREAKOUT_BUY_CE">Breakout Buy CE</option>
+                <option value="REJECTION_BUY_PE">Rejection Buy PE</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="simProfile">Risk Profile</label>
+              <select id="simProfile">
+                <option value="NEUTRAL">NEUTRAL (2x check)</option>
+                <option value="CONSERVATIVE">CONSERVATIVE (3x check)</option>
+                <option value="AGGRESSIVE">AGGRESSIVE (2x check)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="stack-sm">
+            <div class="row-between text-xs">
+              <label for="simSpot" style="font-weight:700;">NIFTY 50 Spot Price</label>
+              <span id="simSpotVal" class="mono" style="font-weight:800;color:var(--primary);">25340.00</span>
+            </div>
+            <input id="simSpot" type="range" min="25150" max="25540" step="1" value="25340" />
+            <div class="row-between text-xs muted mono"><span>25150</span><span>Sup 25229</span><span>Res 25448</span><span>25540</span></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="stack-sm">
+              <div class="row-between text-xs"><label for="simScore" style="font-weight:700;">Trend Score</label><span id="simScoreVal" class="mono" style="font-weight:700;">0</span></div>
+              <input id="simScore" type="range" min="-2" max="2" step="1" value="0" />
+            </div>
+            <div class="stack-sm">
+              <div class="row-between text-xs"><label for="simRsi" style="font-weight:700;">RSI (14)</label><span id="simRsiVal" class="mono" style="font-weight:700;">47.3</span></div>
+              <input id="simRsi" type="range" min="25" max="75" step="0.5" value="47.3" />
+            </div>
+          </div>
+
+          <div class="row-between" style="padding-top:10px;border-top:1px solid var(--border);">
+            <label class="text-xs" style="display:inline-flex;align-items:center;gap:7px;font-weight:600;cursor:pointer;">
+              <input id="simOptionOk" type="checkbox" checked style="width:15px;height:15px;accent-color:var(--primary);" />
+              Option Chain Gates Pass
+            </label>
+            <button id="simResetTested" type="button" class="btn">Reset tested=False</button>
+          </div>
+
+          <div class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
+            <span class="text-xs muted" style="font-weight:700;">Quick Jump Scenarios</span>
+            <div class="preset-row">
+              <button type="button" data-preset="midrange" class="btn">Mid-Range Hold</button>
+              <button type="button" data-preset="testband" class="btn">Latch tested=True</button>
+              <button type="button" data-preset="rejection" class="btn">PE Rejection</button>
+              <button type="button" data-preset="breakout" class="btn">CE Breakout</button>
+              <button type="button" data-preset="bounce" class="btn">Support Bounce</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card stack">
+          <div class="row-between">
+            <div>
+              <h2>Live Price Trigger Ladder (ATR ≈ 292.5 pts)</h2>
+              <p class="text-xs muted">Visualizes the exact levels from the backend engine and where Spot currently sits.</p>
+            </div>
+            <span id="simTestedBadge" class="pill">tested=False</span>
+          </div>
+          <div class="svg-wrap">
+            <svg id="ladderSvg" class="diagram" viewBox="0 0 660 310" role="img" aria-label="NIFTY price trigger ladder"></svg>
+          </div>
+          <div class="grid-4">
+            <div class="subcard stat-tile"><span class="text-xs muted">Action</span><strong id="simActionOut" class="mono">HOLD</strong></div>
+            <div class="subcard stat-tile"><span class="text-xs muted">Signal Kind</span><strong id="simKindOut" class="mono">NONE</strong></div>
+            <div class="subcard stat-tile"><span class="text-xs muted">Direction</span><strong id="simDirOut" class="mono">FLAT</strong></div>
+            <div class="subcard stat-tile"><span class="text-xs muted">Confirmation</span><strong id="simConfOut" class="mono">0 / 2</strong></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: STRATEGIES & OPTION GATES -->
+    <section data-panel="strategies" class="stack" hidden>
+      <div class="card stack">
+        <div>
+          <h2>Five Built-In Strategy Modes</h2>
+          <p class="text-sm muted">All 5 strategies share realistic option targets, live option-chain analysis, and consecutive confirmation checks.</p>
+        </div>
+        <div class="grid-3">
+          <div class="subcard stack-sm">
+            <div class="row-between"><h3>Auto Switch CE/PE</h3><span class="pill">3 Profiles</span></div>
+            <p class="text-xs muted">Automatically switches between CE and PE on breakouts, tested resistance rejections, support breakdowns/bounces, and trend headroom. Conservative (3x check), Neutral (2x), or Aggressive.</p>
+            <span class="text-xs mono" style="font-weight:700;">Realistic ATR: 0.45–0.65× SL / 0.75–1.30× TGT</span>
+          </div>
+          <div class="subcard stack-sm">
+            <div class="row-between"><h3>Regime Adaptive</h3><span class="pill pill-success">Range Friendly</span></div>
+            <p class="text-xs muted">Enters only at range edges (&lt;30% or &gt;70%) during choppy markets and requires EMA20 pullback (blocks chasing &gt;0.75×ATR) during trends. Ideal for the Choppy Scalp Preset.</p>
+            <span class="text-xs mono" style="font-weight:700;">Preset: ITM1 · SL 12% / TGT 20% / Drop 10%</span>
+          </div>
+          <div class="subcard stack-sm">
+            <div class="row-between"><h3>ML Quant Stack</h3><span class="pill pill-primary">All 4 Filters</span></div>
+            <p class="text-xs muted">Stacks Market Regime Classifier, Meta-Labeling probability gate, Triple-Barrier realistic exit scaling (<code>sqrt(h/25)</code>), and volatility-adjusted sizing.</p>
+            <span class="text-xs mono" style="font-weight:700;">Self-learning retrain every 24h</span>
+          </div>
+          <div class="subcard stack-sm">
+            <h3>Breakout Buy CE</h3>
+            <p class="text-xs muted">Call-only momentum strategy targeting clean breakouts above smoothed resistance + ATR buffer or oversold support bounces when RSI drops below profile max.</p>
+            <span class="text-xs mono" style="font-weight:700;">Long CE only · Blocks weak mid-range</span>
+          </div>
+          <div class="subcard stack-sm">
+            <h3>Rejection Buy PE</h3>
+            <p class="text-xs muted">Put-only reversal and breakdown strategy requiring resistance test latch (<code>tested=True</code>) followed by rejection drop, or decisive breakdown below support.</p>
+            <span class="text-xs mono" style="font-weight:700;">Long PE only · Anti-false-rejection latch</span>
+          </div>
+          <div class="subcard dashed-card stack-sm" style="justify-content:center;">
+            <h3>Smart Target Capping</h3>
+            <p class="text-xs muted">Auto-Switch targets are capped at real pivot levels (R1/R2 or S1/S2) with at least 1.1× risk, preventing unrealistic dream targets that never hit intraday.</p>
+            <span class="text-xs mono" style="font-weight:700;color:var(--primary);">Default Presets: 15% SL / 28% TGT / 10% Trail</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card stack">
+        <div>
+          <h2>Smarter Option-Chain Safety Gates</h2>
+          <p class="text-sm muted">Click any gate below to inspect what triggers it and how MarketScope protects buyers from poor option contracts.</p>
+        </div>
+        <div id="gateGrid" class="grid-3"></div>
+        <div id="gateDetail" class="subcard text-sm"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: RISK LOCK & ARCHITECTURE -->
+    <section data-panel="risk" class="stack" hidden>
+      <div class="card stack">
+        <div class="row-between">
+          <div>
+            <h2>Profit Drop Exit (<code>PROFIT_LOCK</code>) Simulator</h2>
+            <p class="text-sm muted">Automatically closes a winning position if positive peak PnL pulls back by your chosen 10%–25% threshold.</p>
+          </div>
+          <div class="subcard" style="display:flex;align-items:center;gap:10px;padding:8px 12px;">
+            <label for="dropPctSlider" class="text-xs" style="font-weight:700;white-space:nowrap;">Drop Limit:</label>
+            <input id="dropPctSlider" type="range" min="10" max="25" step="1" value="15" style="width:120px;" />
+            <span id="dropPctVal" class="mono text-xs" style="font-weight:800;color:var(--primary);">15%</span>
+          </div>
+        </div>
+        <div class="svg-wrap">
+          <svg id="pnlSvg" class="diagram" viewBox="0 0 700 240" role="img" aria-label="Profit Drop Exit curve"></svg>
+        </div>
+        <div id="pnlSummary" class="summary-chips"></div>
+      </div>
+
+      <div class="card stack">
+        <div>
+          <h2>Multi-User Live Feed &amp; Security Architecture</h2>
+          <p class="text-sm muted">How one owner 5paisa connection safely powers live charts for every user while locking live order execution.</p>
+        </div>
+        <div class="grid-4">
+          <div class="subcard stack-sm">
+            <span class="text-xs" style="font-weight:800;color:var(--primary);">OWNER BROKER VAULT</span>
+            <h3>5paisa OpenAPI (IPv4)</h3>
+            <p class="text-xs muted">Owner credentials stay encrypted server-side (AES-256-GCM). Forced IPv4 egress ensures whitelisted static IP works cleanly on Windows &amp; Linux.</p>
+          </div>
+          <div class="subcard stack-sm">
+            <span class="text-xs" style="font-weight:800;color:var(--success);">SHARED READ FEED</span>
+            <h3>Market Data &amp; Chains</h3>
+            <p class="text-xs muted">When Owner starts 5paisa Live, all logged-in users receive live spot, OHLC bars, levels, and option analytics with zero credential exposure.</p>
+          </div>
+          <div class="subcard stack-sm">
+            <span class="text-xs" style="font-weight:800;color:var(--warning);">EXPRESS + PYTHON ENGINE</span>
+            <h3>30s Scheduler Thread</h3>
+            <p class="text-xs muted">Evaluates active watchers, tracks peak PnL &amp; trailing exits, writes SQLite snapshots, and serves live heartbeat status to the UI.</p>
+          </div>
+          <div class="subcard stack-sm">
+            <span class="text-xs" style="font-weight:800;color:var(--error);">STRICT ORDER GUARD</span>
+            <h3>Paper vs Live Split</h3>
+            <p class="text-xs muted">Non-owner users execute paper trades only (even other admins). Only the designated Owner account can open or close live 5paisa orders.</p>
+          </div>
+        </div>
+        <div class="subcard text-xs muted">
+          <strong style="color:var(--foreground);">Disclaimer:</strong> This standalone offline page is an interactive capability preview using simulated values for demonstration only. MarketScope does not constitute financial or investment advice.
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      // Theme toggle (Light / Dark)
+      const themeBtn = document.getElementById('themeToggle');
+      themeBtn.addEventListener('click', () => {
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        if (isDark) {
+          document.documentElement.removeAttribute('data-theme');
+          themeBtn.textContent = 'Dark Mode';
+        } else {
+          document.documentElement.setAttribute('data-theme', 'dark');
+          themeBtn.textContent = 'Light Mode';
+        }
+        renderSimulator();
+        renderPnlChart();
+      });
+
+      // Tabs
+      const tabs = Array.from(document.querySelectorAll('[data-tab]'));
+      const panels = Array.from(document.querySelectorAll('[data-panel]'));
+      function selectTab(name) {
+        tabs.forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === name)));
+        panels.forEach((p) => { p.hidden = p.dataset.panel !== name; });
+        if (name === 'simulator') renderSimulator();
+        if (name === 'risk') renderPnlChart();
+      }
+      tabs.forEach((t) => t.addEventListener('click', () => selectTab(t.dataset.tab)));
+
+      // Live Watcher & Trigger Simulator
+      const LEVELS = {
+        breakdown: 25199.67,
+        support: 25228.92,
+        rejection: 25383.41,
+        testBand: 25395.12,
+        resistance: 25447.77,
+        breakout: 25477.02,
+        prevClose: 25285.00,
+      };
+      const simState = { tested: false, watcherRunning: true };
+      const elSpot = document.getElementById('simSpot');
+      const elScore = document.getElementById('simScore');
+      const elRsi = document.getElementById('simRsi');
+      const elStrat = document.getElementById('simStrategy');
+      const elProf = document.getElementById('simProfile');
+      const elOptOk = document.getElementById('simOptionOk');
+
+      function profileCfg(p) {
+        if (p === 'CONSERVATIVE') return { minScore: 2, rsiBounceMax: 36, breakdownScore: -2, reqChecks: 3 };
+        if (p === 'AGGRESSIVE') return { minScore: 1, rsiBounceMax: 52, breakdownScore: 0, reqChecks: 2 };
+        return { minScore: 1, rsiBounceMax: 44, breakdownScore: -1, reqChecks: 2 };
+      }
+
+      function computeSim() {
+        const spot = Number(elSpot.value);
+        const score = Number(elScore.value);
+        const rsi = Number(elRsi.value);
+        const strat = elStrat.value;
+        const profName = elProf.value;
+        const prof = profileCfg(profName);
+        const chgPct = ((spot - LEVELS.prevClose) / LEVELS.prevClose) * 100;
+
+        if (spot >= LEVELS.testBand) simState.tested = true;
+
+        const direction = (score >= prof.minScore && chgPct >= 0.08) || score >= Math.max(2, prof.minScore)
+          ? 'BULLISH'
+          : ((score <= -prof.minScore && chgPct <= -0.08) || score <= -Math.max(2, prof.minScore) ? 'BEARISH' : 'FLAT');
+
+        const canCe = strat !== 'REJECTION_BUY_PE';
+        const canPe = strat !== 'BREAKOUT_BUY_CE';
+        const nearSup = Math.abs((spot - LEVELS.support) / spot) * 100 <= 0.35;
+        const nearRes = Math.abs((LEVELS.resistance - spot) / spot) * 100 <= 0.35 || spot >= LEVELS.testBand;
+
+        let action = 'HOLD';
+        let kind = 'NONE';
+        let reason = `Waiting for clean trigger — CE Breakout >= ${LEVELS.breakout.toFixed(2)} | PE Rejection <= ${LEVELS.rejection.toFixed(2)} (tested=${simState.tested}) | Breakdown < ${LEVELS.breakdown.toFixed(2)} | Bounce ~${LEVELS.support.toFixed(2)}. Dir ${direction} (score ${score}, chg ${chgPct >= 0 ? '+' : ''}${chgPct.toFixed(2)}%, RSI ${rsi.toFixed(1)}).`;
+
+        if (canCe && direction === 'BULLISH' && spot >= LEVELS.breakout) {
+          action = 'BUY_CE'; kind = 'BREAKOUT';
+          reason = `Resistance BREAKOUT: spot ${spot.toFixed(2)} >= ${LEVELS.breakout.toFixed(2)} (Dir BULLISH).`;
+        } else if (canPe && (direction === 'BEARISH' || direction === 'FLAT') && simState.tested && spot <= LEVELS.rejection) {
+          action = 'BUY_PE'; kind = 'REJECTION';
+          reason = `Resistance REJECTION: spot ${spot.toFixed(2)} <= ${LEVELS.rejection.toFixed(2)} (tested=True latched at ~${LEVELS.testBand.toFixed(0)}).`;
+        } else if (canCe && direction === 'BULLISH' && !nearRes && spot >= LEVELS.prevClose) {
+          action = 'BUY_CE'; kind = 'TREND_CE';
+          reason = `Bullish direction (${chgPct >= 0 ? '+' : ''}${chgPct.toFixed(2)}%, score ${score}) with headroom to Res ${LEVELS.resistance.toFixed(2)}.`;
+        } else if (canPe && direction === 'BEARISH' && !nearSup && spot < LEVELS.prevClose) {
+          action = 'BUY_PE'; kind = 'TREND_PE';
+          reason = `Bearish direction (${chgPct.toFixed(2)}%, score ${score}) with room to Sup ${LEVELS.support.toFixed(2)}.`;
+        } else if (canPe && spot < LEVELS.breakdown && score <= prof.breakdownScore) {
+          action = 'BUY_PE'; kind = 'BREAKDOWN';
+          reason = `Support BREAKDOWN: spot ${spot.toFixed(2)} < ${LEVELS.breakdown.toFixed(2)} (score ${score}).`;
+        } else if (canCe && nearSup && chgPct >= -0.05 && rsi <= prof.rsiBounceMax) {
+          action = 'BUY_CE'; kind = 'SUPPORT_BOUNCE';
+          reason = `Support bounce near ${LEVELS.support.toFixed(2)} (RSI ${rsi.toFixed(1)} <= ${prof.rsiBounceMax}).`;
+        }
+
+        if (action !== 'HOLD' && !elOptOk.checked) {
+          action = 'HOLD';
+          kind = 'OPTION_BLOCKED';
+          reason = '[OPTION_CHECK] Heavy two-sided ATM OI straddle pin / high theta decay detected — suggest next expiry & ITM1.';
+        }
+
+        return { spot, score, rsi, strat, profName, prof, direction, action, kind, reason };
+      }
+
+      function renderLadder(res) {
+        const svg = document.getElementById('ladderSvg');
+        const minP = 25150, maxP = 25540;
+        const yOf = (p) => 28 + ((maxP - p) / (maxP - minP)) * 252;
+        const lines = [
+          { p: LEVELS.breakout, label: 'CE Breakout >= 25477.02', color: 'var(--success)', dash: '5 4' },
+          { p: LEVELS.resistance, label: 'Smoothed Res 25447.77', color: 'var(--error)', dash: '' },
+          { p: LEVELS.testBand, label: 'Test Band ~25395.12 (latches True)', color: 'var(--warning)', dash: '3 3' },
+          { p: LEVELS.rejection, label: 'PE Rejection <= 25383.41', color: 'var(--error)', dash: '5 4' },
+          { p: LEVELS.support, label: 'Support Bounce ~25228.92', color: 'var(--success)', dash: '' },
+          { p: LEVELS.breakdown, label: 'PE Breakdown < 25199.67', color: 'var(--error)', dash: '5 4' },
+        ];
+        const bandTop = yOf(LEVELS.resistance);
+        const bandBot = yOf(LEVELS.testBand);
+        const spotY = yOf(res.spot);
+
+        let out = `
+          <rect x="64" y="${bandTop.toFixed(1)}" width="356" height="${Math.max(4, bandBot - bandTop).toFixed(1)}" fill="var(--warning)" opacity="0.16" />
+          <line x1="64" y1="28" x2="64" y2="280" stroke="var(--border)" stroke-width="2" />
+        `;
+        lines.forEach((l) => {
+          const y = yOf(l.p);
+          out += `<line x1="64" y1="${y.toFixed(1)}" x2="420" y2="${y.toFixed(1)}" stroke="${l.color}" stroke-width="1.5" ${l.dash ? `stroke-dasharray="${l.dash}"` : ''} opacity="0.85" />`;
+          out += `<text x="428" y="${(y + 4).toFixed(1)}" fill="var(--foreground)" font-size="12" font-weight="600">${l.label}</text>`;
+        });
+        out += `
+          <line x1="56" y1="${spotY.toFixed(1)}" x2="420" y2="${spotY.toFixed(1)}" stroke="var(--primary)" stroke-width="2.5" />
+          <circle cx="64" cy="${spotY.toFixed(1)}" r="7" fill="var(--primary)" stroke="var(--card)" stroke-width="2" />
+          <rect x="4" y="${(spotY - 11).toFixed(1)}" width="52" height="22" rx="6" fill="var(--primary)" />
+          <text x="30" y="${(spotY + 4).toFixed(1)}" text-anchor="middle" fill="var(--primary-foreground)" font-size="12" font-weight="700">${res.spot.toFixed(0)}</text>
+        `;
+        svg.innerHTML = out;
+      }
+
+      function renderSimulator() {
+        const res = computeSim();
+        document.getElementById('simSpotVal').textContent = res.spot.toFixed(2);
+        document.getElementById('simScoreVal').textContent = res.score;
+        document.getElementById('simRsiVal').textContent = res.rsi.toFixed(1);
+
+        const testedBadge = document.getElementById('simTestedBadge');
+        testedBadge.textContent = `tested=${simState.tested}`;
+        testedBadge.className = simState.tested ? 'pill pill-warning' : 'pill';
+
+        document.getElementById('simActionOut').textContent = res.action;
+        document.getElementById('simKindOut').textContent = res.kind;
+        document.getElementById('simDirOut').textContent = res.direction;
+        document.getElementById('simConfOut').textContent = res.action === 'HOLD' ? `0 / ${res.prof.reqChecks}` : `1 / ${res.prof.reqChecks}`;
+
+        const banner = document.getElementById('simWatcherBanner');
+        const isConfirming = res.action !== 'HOLD';
+        if (!simState.watcherRunning) {
+          banner.style.borderColor = 'var(--border)';
+          banner.innerHTML = `
+            <div class="row-between">
+              <div class="stack-sm" style="gap:4px;">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span class="pill">PAUSED</span>
+                  <strong class="text-sm">Watcher stopped — ready to switch strategy</strong>
+                </div>
+                <p class="text-xs muted">No background thread is running. Pick a new strategy and restart automation whenever ready.</p>
+              </div>
+              <button id="simToggleWatchBtn" type="button" class="btn btn-primary">Start Watching Again</button>
+            </div>`;
+        } else {
+          const accent = isConfirming ? 'var(--success)' : 'var(--warning)';
+          const pillCls = isConfirming ? 'pill pill-success' : 'pill pill-warning';
+          const badgeTxt = isConfirming ? `CONFIRMING 1/${res.prof.reqChecks}` : 'WAITING FOR PRICE';
+          const headline = isConfirming
+            ? `Signal matched (${res.action}) — confirming entry (1/${res.prof.reqChecks} checks)`
+            : 'Thread active — waiting for price / entry condition to reach';
+          banner.style.borderColor = accent;
+          banner.innerHTML = `
+            <div class="row-between" style="align-items:flex-start;">
+              <div style="display:flex;align-items:flex-start;gap:12px;flex:1 1 420px;min-width:0;">
+                <span class="watcher-dot" style="background:${accent};"></span>
+                <div class="stack-sm" style="gap:4px;min-width:0;">
+                  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:7px;">
+                    <span class="${pillCls}">${badgeTxt}</span>
+                    <span class="pill">DEMO</span>
+                    <strong class="text-sm">${headline}</strong>
+                  </div>
+                  <p class="text-xs muted" style="word-break:break-word;">
+                    <strong style="color:var(--foreground);">${res.strat} (${res.profName}) · ^NSEI · Exp 2027-01-05 · ITM1:</strong> ${res.reason}
+                  </p>
+                  <p class="text-xs muted">
+                    Last check: <strong class="mono" style="color:var(--foreground);">just now</strong> · Auto-checks every <strong class="mono">30s</strong> · Stop anytime to switch strategies
+                  </p>
+                </div>
+              </div>
+              <button id="simToggleWatchBtn" type="button" class="btn btn-danger-outline">Stop Waiting</button>
+            </div>`;
+        }
+        document.getElementById('simToggleWatchBtn')?.addEventListener('click', () => {
+          simState.watcherRunning = !simState.watcherRunning;
+          renderSimulator();
+        });
+
+        renderLadder(res);
+      }
+
+      [elSpot, elScore, elRsi, elStrat, elProf, elOptOk].forEach((el) => el.addEventListener('input', renderSimulator));
+      document.getElementById('simResetTested').addEventListener('click', () => {
+        simState.tested = false;
+        if (Number(elSpot.value) >= LEVELS.testBand) elSpot.value = '25340';
+        renderSimulator();
+      });
+      document.querySelectorAll('[data-preset]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const p = btn.dataset.preset;
+          simState.watcherRunning = true;
+          elOptOk.checked = true;
+          if (p === 'midrange') { simState.tested = false; elSpot.value = '25340'; elScore.value = '0'; elRsi.value = '47.3'; }
+          if (p === 'testband') { elSpot.value = '25405'; elScore.value = '0'; elRsi.value = '56'; }
+          if (p === 'rejection') { simState.tested = true; elSpot.value = '25375'; elScore.value = '0'; elRsi.value = '48'; }
+          if (p === 'breakout') { simState.tested = true; elSpot.value = '25488'; elScore.value = '2'; elRsi.value = '63'; }
+          if (p === 'bounce') { simState.tested = false; elSpot.value = '25245'; elScore.value = '0'; elRsi.value = '39'; }
+          renderSimulator();
+        });
+      });
+
+      // Option-Chain Safety Gates
+      const GATES = [
+        { code: 'OPTION_STRADDLE_PIN', title: 'Two-Sided OI Straddle Pin', tag: 'OI Buildup', desc: 'Blocks entries when both CE and PE ATM strikes show heavy fresh writing (min/max >= 0.45, max ratio >= 35%, both >= 100k OI) and spot is pinned flat.' },
+        { code: 'OPTION_WRITING_WALL', title: 'DTE-Normalized Writing Wall', tag: 'OI Buildup', desc: 'Scales fresh OI writing threshold by expiry proximity: 60% at <=1 DTE, 50% at <=2 DTE, and 45% at >2 DTE to avoid false expiry-day blocks.' },
+        { code: 'OPTION_THETA_HIGH', title: 'Theta Decay & ITM1 Advisor', tag: 'Greeks', desc: 'Flags fast daily premium bleed near expiry (dte<=2 & theta>28%/d) and automatically suggests switching to the next expiry and an ITM1 strike (~0.60+ Delta).' },
+        { code: 'OPTION_TARGET_UNREACHABLE', title: 'Reachability Check', tag: 'Delta / Target', desc: 'Compares required underlying point move (using Black-Scholes Delta) against realistic ATR room before entering so buyers do not chase impossible targets.' },
+        { code: 'OPTION_PCR_CONFLICT', title: 'PCR Sentiment Conflict', tag: 'Positioning', desc: 'Prevents buying calls into bearish PCR extremes or buying puts against strongly bullish put-writing support.' },
+        { code: 'OPTION_ILLIQUID / NO_LTP', title: 'Liquidity & Missing LTP', tag: 'Execution', desc: 'Verifies live option chain LTP, OI, and volume exist before placing any paper or live 5paisa order, preventing stale or illiquid fills.' },
+      ];
+      let activeGate = 0;
+      function renderGates() {
+        const grid = document.getElementById('gateGrid');
+        const detail = document.getElementById('gateDetail');
+        grid.innerHTML = GATES.map((g, i) => `
+          <button type="button" data-gate="${i}" class="gate-btn ${i === activeGate ? 'active' : ''}">
+            <div class="gate-top">
+              <strong class="text-xs">${g.title}</strong>
+              <span class="text-xs muted">${g.tag}</span>
+            </div>
+            <div class="gate-code mono">${g.code}</div>
+          </button>
+        `).join('');
+        const g = GATES[activeGate];
+        detail.innerHTML = `
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px;">
+            <span class="pill mono">${g.code}</span>
+            <strong>${g.title}</strong>
+          </div>
+          <p class="muted text-xs">${g.desc}</p>
+        `;
+        grid.querySelectorAll('[data-gate]').forEach((b) => b.addEventListener('click', () => {
+          activeGate = Number(b.dataset.gate);
+          renderGates();
+        }));
+      }
+
+      // Profit Drop Exit Simulator
+      const dropSlider = document.getElementById('dropPctSlider');
+      function renderPnlChart() {
+        const pct = Number(dropSlider.value);
+        document.getElementById('dropPctVal').textContent = `${pct}%`;
+        const series = [0, 320, 780, 1250, 1980, 2600, 3150, 4000, 3780, 3520, 3280, 2900, 2350, 1600, 820, 240];
+        const peak = Math.max(...series);
+        const exitFloor = peak * (1 - pct / 100);
+        let exitIdx = series.length - 1;
+        let runningPeak = 0;
+        for (let i = 0; i < series.length; i++) {
+          if (series[i] > runningPeak) runningPeak = series[i];
+          if (runningPeak > 0 && series[i] <= runningPeak * (1 - pct / 100)) {
+            exitIdx = i;
+            break;
+          }
+        }
+        const exitVal = series[exitIdx];
+        const w = 700, h = 240, padL = 58, padR = 24, padT = 24, padB = 34;
+        const maxV = 4400;
+        const xOf = (i) => padL + (i / (series.length - 1)) * (w - padL - padR);
+        const yOf = (v) => padT + ((maxV - v) / maxV) * (h - padT - padB);
+        const pathD = series.map((v, i) => `${i === 0 ? 'M' : 'L'}${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`).join(' ');
+        const floorY = yOf(exitFloor);
+        const peakIdx = series.indexOf(peak);
+
+        document.getElementById('pnlSvg').innerHTML = `
+          <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${h - padB}" stroke="var(--border)" stroke-width="1.5" />
+          <line x1="${padL}" y1="${h - padB}" x2="${w - padR}" y2="${h - padB}" stroke="var(--border)" stroke-width="1.5" />
+          <line x1="${padL}" y1="${yOf(2000).toFixed(1)}" x2="${w - padR}" y2="${yOf(2000).toFixed(1)}" stroke="var(--border)" stroke-dasharray="4 4" />
+          <text x="${padL - 8}" y="${(yOf(4000) + 4).toFixed(1)}" text-anchor="end" fill="var(--muted-foreground)" font-size="12">₹4k</text>
+          <text x="${padL - 8}" y="${(yOf(2000) + 4).toFixed(1)}" text-anchor="end" fill="var(--muted-foreground)" font-size="12">₹2k</text>
+          <text x="${padL - 8}" y="${(h - padB + 4).toFixed(1)}" text-anchor="end" fill="var(--muted-foreground)" font-size="12">₹0</text>
+          <line x1="${padL}" y1="${floorY.toFixed(1)}" x2="${w - padR}" y2="${floorY.toFixed(1)}" stroke="var(--warning)" stroke-width="1.8" stroke-dasharray="6 4" />
+          <text x="${w - padR}" y="${(floorY - 7).toFixed(1)}" text-anchor="end" fill="var(--warning)" font-size="12" font-weight="700">Lock Floor (-${pct}%): ₹${exitFloor.toFixed(0)}</text>
+          <path d="${pathD}" fill="none" stroke="var(--chart-1)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="${xOf(peakIdx).toFixed(1)}" cy="${yOf(peak).toFixed(1)}" r="6" fill="var(--success)" />
+          <text x="${xOf(peakIdx).toFixed(1)}" y="${(yOf(peak) - 10).toFixed(1)}" text-anchor="middle" fill="var(--success)" font-size="12" font-weight="700">Peak ₹${peak}</text>
+          <circle cx="${xOf(exitIdx).toFixed(1)}" cy="${yOf(exitVal).toFixed(1)}" r="7" fill="var(--warning)" stroke="var(--card)" stroke-width="2" />
+          <text x="${xOf(exitIdx).toFixed(1)}" y="${(yOf(exitVal) + 20).toFixed(1)}" text-anchor="middle" fill="var(--warning)" font-size="12" font-weight="700">PROFIT_LOCK ₹${exitVal}</text>
+          <text x="${(padL + w - padR) / 2}" y="${h - 8}" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">Intraday Option Position Timeline →</text>
+        `;
+
+        document.getElementById('pnlSummary').innerHTML = `
+          <span class="summary-chip">Peak PnL: <strong class="mono" style="color:var(--success);">₹${peak}</strong></span>
+          <span class="summary-chip">Exit Triggered At: <strong class="mono" style="color:var(--warning);">₹${exitVal} (PROFIT_LOCK)</strong></span>
+          <span class="summary-chip">Saved vs Holding to End: <strong class="mono" style="color:var(--primary);">+₹${exitVal - series[series.length - 1]}</strong></span>
+        `;
+      }
+      dropSlider.addEventListener('input', renderPnlChart);
+
+      renderSimulator();
+      renderGates();
+      renderPnlChart();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "marketscope-next",
+  "version": "1.0.0",
+  "description": "MarketScope Next: Python + Node.js decision-support and options automation tool.",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "sql.js": "^1.17.0"
+  }
+}

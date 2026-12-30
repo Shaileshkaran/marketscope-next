@@ -1,0 +1,19 @@
+numpy>=1.26.0
+pandas>=2.2.0
+scikit-learn>=1.5.0
+scipy>=1.13.0
+yfinance>=0.2.40
+requests>=2.31.0
+py5paisa>=0.7.21
+vaderSentiment>=3.3.2
+textblob>=0.18.0
+feedparser>=6.0.11
+
+# Optional for automatic TOTP login via FIVEPAISA_TOTP_SECRET:
+# pyotp>=2.9.0
+
+# Optional deep-learning financial sentiment upgrade (large download ~500MB-2GB):
+# transformers>=4.40.0
+# torch>=2.2.0
+
+

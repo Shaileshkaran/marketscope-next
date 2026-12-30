@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MarketScope — Complete Guide, Flowcharts &amp; Features</title>
+  <style>
+    :root {
+      --background: #f4f6fa;
+      --card: #ffffff;
+      --foreground: #0f172a;
+      --muted-foreground: #475569;
+      --border: #dbe2ec;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --secondary: #eef2f7;
+      --accent: #eff4ff;
+      --success: #059669;
+      --warning: #d97706;
+      --error: #dc2626;
+      --chart-1: #2563eb;
+      --chart-2: #7c3aed;
+      --chart-3: #0891b2;
+    }
+    [data-theme="dark"] {
+      --background: #0b1120;
+      --card: #111827;
+      --foreground: #f1f5f9;
+      --muted-foreground: #94a3b8;
+      --border: #1e293b;
+      --primary: #3b82f6;
+      --primary-foreground: #ffffff;
+      --secondary: #1e293b;
+      --accent: #172554;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --error: #f87171;
+      --chart-1: #60a5fa;
+      --chart-2: #a78bfa;
+      --chart-3: #22d3ee;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--background);
+      color: var(--foreground);
+      line-height: 1.55;
+      margin: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+    h1, h2, h3, p, ul { margin: 0; }
+    a { color: inherit; text-decoration: none; }
+    pre { margin: 0; }
+    button, input, select { font-family: inherit; }
+    code, pre, .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+    .panel-hidden { display: none !important; }
+    .tab-btn[aria-selected="true"],
+    .filter-chip[aria-pressed="true"] {
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .flow-svg text {
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+      font-size: 12px;
+      fill: var(--foreground);
+    }
+    .flow-svg .svg-sub { font-size: 12px; fill: var(--muted-foreground); }
+    .flow-svg .svg-title { font-size: 14px; font-weight: 700; fill: var(--foreground); }
+    .flow-svg .svg-badge { font-size: 12px; font-weight: 600; fill: var(--primary-foreground); }
+    .copy-btn:active { transform: scale(0.97); }
+    .checklist-item input:checked + span { text-decoration: line-through; opacity: 0.7; }
+
+    /* Layout & utility classes (zero external CDN required) */
+    .min-h-screen { min-height: 100vh; }
+    .max-w-7xl { max-width: 80rem; }
+    .max-w-3xl { max-width: 48rem; }
+    .max-w-2xl { max-width: 42rem; }
+    .mx-auto { margin-left: auto; margin-right: auto; }
+    .w-full { width: 100%; }
+    .w-10 { width: 2.5rem; }
+    .w-2 { width: 0.5rem; }
+    .w-44 { width: 11rem; }
+    .w-48 { width: 12rem; }
+    .h-10 { height: 2.5rem; }
+    .h-2 { height: 0.5rem; }
+    .min-w-\[880px\] { min-width: 880px; }
+    .shrink-0 { flex-shrink: 0; }
+    .flex-1 { flex: 1 1 0%; }
+    .flex { display: flex; }
+    .inline-flex { display: inline-flex; }
+    .inline-block { display: inline-block; }
+    .flex-col { flex-direction: column; }
+    .flex-wrap { flex-wrap: wrap; }
+    .items-center { align-items: center; }
+    .items-start { align-items: flex-start; }
+    .items-stretch { align-items: stretch; }
+    .justify-between { justify-content: space-between; }
+    .justify-center { justify-content: center; }
+    .self-start { align-self: flex-start; }
+    .grid { display: grid; }
+    .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+    .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .gap-1\.5 { gap: 0.375rem; }
+    .gap-2 { gap: 0.5rem; }
+    .gap-2\.5 { gap: 0.625rem; }
+    .gap-3 { gap: 0.75rem; }
+    .gap-4 { gap: 1rem; }
+    .gap-5 { gap: 1.25rem; }
+    .gap-6 { gap: 1.5rem; }
+    .space-y-1 > * + * { margin-top: 0.25rem; }
+    .space-y-2 > * + * { margin-top: 0.5rem; }
+    .space-y-2\.5 > * + * { margin-top: 0.625rem; }
+    .space-y-3 > * + * { margin-top: 0.75rem; }
+    .space-y-4 > * + * { margin-top: 1rem; }
+    .space-y-5 > * + * { margin-top: 1.25rem; }
+    .space-y-6 > * + * { margin-top: 1.5rem; }
+
+    /* Spacing */
+    .p-1 { padding: 0.25rem; }
+    .p-2 { padding: 0.5rem; }
+    .p-2\.5 { padding: 0.625rem; }
+    .p-3 { padding: 0.75rem; }
+    .p-3\.5 { padding: 0.875rem; }
+    .p-4 { padding: 1rem; }
+    .p-5 { padding: 1.25rem; }
+    .px-2 { padding-left: 0.5rem; padding-right: 0.5rem; }
+    .px-2\.5 { padding-left: 0.625rem; padding-right: 0.625rem; }
+    .px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
+    .px-3\.5 { padding-left: 0.875rem; padding-right: 0.875rem; }
+    .px-4 { padding-left: 1rem; padding-right: 1rem; }
+    .py-0\.5 { padding-top: 0.125rem; padding-bottom: 0.125rem; }
+    .py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+    .py-1\.5 { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+    .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+    .py-6 { padding-top: 1.5rem; padding-bottom: 1.5rem; }
+    .pt-1 { padding-top: 0.25rem; }
+    .pt-2 { padding-top: 0.5rem; }
+    .pt-5 { padding-top: 1.25rem; }
+    .pb-4 { padding-bottom: 1rem; }
+    .pl-4 { padding-left: 1rem; }
+    .pr-3 { padding-right: 0.75rem; }
+    .pr-4 { padding-right: 1rem; }
+    .mt-0\.5 { margin-top: 0.125rem; }
+    .mt-1 { margin-top: 0.25rem; }
+    .mt-3 { margin-top: 0.75rem; }
+    .mt-6 { margin-top: 1.5rem; }
+    .mb-1 { margin-bottom: 0.25rem; }
+
+    /* Borders & Radius */
+    .border { border: 1px solid var(--border); }
+    .border-2 { border: 2px solid var(--border); }
+    .border-t { border-top: 1px solid var(--border); }
+    .border-b { border-bottom: 1px solid var(--border); }
+    .border-transparent { border-color: transparent; }
+    .border-\[var\(--border\)\] { border-color: var(--border); }
+    .border-\[var\(--primary\)\] { border-color: var(--primary); }
+    .border-\[var\(--success\)\] { border-color: var(--success); }
+    .border-\[var\(--warning\)\] { border-color: var(--warning); }
+    .border-collapse { border-collapse: collapse; }
+    .divide-y > * + * { border-top: 1px solid var(--border); }
+    .divide-\[var\(--border\)\] > * + * { border-color: var(--border); }
+    .rounded { border-radius: 0.25rem; }
+    .rounded-md { border-radius: 0.375rem; }
+    .rounded-lg { border-radius: 0.5rem; }
+    .rounded-xl { border-radius: 0.75rem; }
+    .rounded-2xl { border-radius: 1rem; }
+    .rounded-full { border-radius: 9999px; }
+
+    /* Colors */
+    .bg-\[var\(--background\)\] { background-color: var(--background); }
+    .bg-\[var\(--card\)\] { background-color: var(--card); }
+    .bg-\[var\(--primary\)\] { background-color: var(--primary); }
+    .bg-\[var\(--secondary\)\] { background-color: var(--secondary); }
+    .bg-\[var\(--accent\)\] { background-color: var(--accent); }
+    .bg-\[var\(--success\)\] { background-color: var(--success); }
+    .text-\[var\(--foreground\)\] { color: var(--foreground); }
+    .text-\[var\(--muted-foreground\)\] { color: var(--muted-foreground); }
+    .text-\[var\(--primary\)\] { color: var(--primary); }
+    .text-\[var\(--primary-foreground\)\] { color: var(--primary-foreground); }
+    .text-\[var\(--success\)\] { color: var(--success); }
+    .text-\[var\(--warning\)\] { color: var(--warning); }
+    .text-\[var\(--error\)\] { color: var(--error); }
+    .text-\[var\(--chart-1\)\] { color: var(--chart-1); }
+    .accent-\[var\(--primary\)\] { accent-color: var(--primary); }
+
+    /* Typography */
+    .text-xs { font-size: 0.75rem; line-height: 1.15rem; }
+    .text-sm { font-size: 0.875rem; line-height: 1.35rem; }
+    .text-base { font-size: 1rem; line-height: 1.5rem; }
+    .text-lg { font-size: 1.125rem; line-height: 1.65rem; }
+    .text-xl { font-size: 1.25rem; line-height: 1.75rem; }
+    .text-2xl { font-size: 1.5rem; line-height: 2rem; }
+    .text-3xl { font-size: 1.875rem; line-height: 2.25rem; }
+    .font-normal { font-weight: 400; }
+    .font-medium { font-weight: 500; }
+    .font-semibold { font-weight: 600; }
+    .font-bold { font-weight: 700; }
+    .leading-relaxed { line-height: 1.625; }
+    .tracking-tight { letter-spacing: -0.025em; }
+    .tracking-wider { letter-spacing: 0.05em; }
+    .uppercase { text-transform: uppercase; }
+    .text-left { text-align: left; }
+    .text-center { text-align: center; }
+    .whitespace-nowrap { white-space: nowrap; }
+    .list-disc { list-style-type: disc; }
+
+    /* Misc & Interactive */
+    .overflow-x-auto { overflow-x: auto; }
+    .sticky { position: sticky; }
+    .top-2 { top: 0.5rem; }
+    .z-20 { z-index: 20; }
+    .cursor-pointer { cursor: pointer; }
+    .transition { transition: background-color 150ms ease, color 150ms ease, opacity 150ms ease, border-color 150ms ease; }
+    .hover\:bg-\[var\(--accent\)\]:hover { background-color: var(--accent); }
+    .hover\:opacity-90:hover { opacity: 0.9; }
+    .hover\:underline:hover { text-decoration: underline; }
+    .focus\:outline-none:focus { outline: none; }
+    .focus\:ring-2:focus { box-shadow: 0 0 0 2px var(--primary); }
+    .focus\:ring-\[var\(--primary\)\]:focus { box-shadow: 0 0 0 2px var(--primary); }
+    .card-box { box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
+    .theme-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.375rem;
+      padding: 0.5rem 0.875rem;
+      border-radius: 0.75rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background-color: var(--background);
+      color: var(--foreground);
+      cursor: pointer;
+    }
+    .theme-btn:hover { background-color: var(--accent); }
+
+    /* Responsive Breakpoints */
+    @media (min-width: 640px) {
+      .sm\:flex-row { flex-direction: row; }
+      .sm\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .sm\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .sm\:items-center { align-items: center; }
+      .sm\:justify-between { justify-content: space-between; }
+      .sm\:p-6 { padding: 1.5rem; }
+      .sm\:p-7 { padding: 1.75rem; }
+      .sm\:px-6 { padding-left: 1.5rem; padding-right: 1.5rem; }
+      .sm\:py-8 { padding-top: 2rem; padding-bottom: 2rem; }
+      .sm\:text-3xl { font-size: 1.875rem; line-height: 2.25rem; }
+      .sm\:text-base { font-size: 1rem; line-height: 1.5rem; }
+      .sm\:w-52 { width: 13rem; }
+    }
+    @media (min-width: 768px) {
+      .md\:flex-row { flex-direction: row; }
+      .md\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .md\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .md\:items-center { align-items: center; }
+      .md\:justify-between { justify-content: space-between; }
+    }
+    @media (min-width: 1024px) {
+      .lg\:flex-col { flex-direction: column; }
+      .lg\:flex-row { flex-direction: row; }
+      .lg\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .lg\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .lg\:grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+      .lg\:items-center { align-items: center; }
+      .lg\:items-end { align-items: flex-end; }
+      .lg\:justify-between { justify-content: space-between; }
+      .lg\:px-8 { padding-left: 2rem; padding-right: 2rem; }
+    }
+    @media (min-width: 1280px) {
+      .xl\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+
+    @media print {
+      body { background: #ffffff !important; color: #111827 !important; font-size: 12px; }
+      .no-print { display: none !important; }
+      .panel-hidden { display: block !important; margin-top: 24px !important; }
+      .print-break { page-break-before: always; }
+      .card-box, section, table {
+        border-color: #d1d5db !important;
+        background: #ffffff !important;
+        color: #111827 !important;
+        box-shadow: none !important;
+        break-inside: avoid;
+      }
+      pre {
+        background: #f3f4f6 !important;
+        color: #111827 !important;
+        border: 1px solid #d1d5db !important;
+      }
+      .flow-svg text { fill: #111827 !important; }
+      .flow-svg .svg-sub { fill: #4b5563 !important; }
+      .flow-svg rect, .flow-svg polygon { stroke: #374151 !important; }
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] min-h-screen antialiased">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+
+    <!-- Header / Hero -->
+    <header class="card-box rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 sm:p-7">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+        <div class="space-y-2.5 max-w-3xl">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--accent)] text-[var(--foreground)] border border-[var(--border)]">
+              <span class="w-2 h-2 rounded-full bg-[var(--success)] inline-block"></span>
+              Public Release Guide
+            </span>
+            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-[var(--secondary)] text-[var(--foreground)] border border-[var(--border)]">
+              Self-Hosted · Paper &amp; Live Ready
+            </span>
+            <a href="https://github.com/Shaileshkaran/market-decision-tool" target="_blank" rel="noopener noreferrer"
+               class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium text-[var(--primary)] border border-[var(--border)] hover:bg-[var(--accent)] transition">
+              github.com/Shaileshkaran/market-decision-tool ↗
+            </a>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shrink-0">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 3v18h18"></path>
+                <path d="m7 15 4-4 3 3 6-7"></path>
+                <circle cx="20" cy="7" r="1.5" fill="currentColor"></circle>
+              </svg>
+            </div>
+            <div>
+              <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--foreground)]">MarketScope</h1>
+              <p class="text-sm sm:text-base text-[var(--muted-foreground)]">Decision-Support &amp; Automated Options Workbench</p>
+            </div>
+          </div>
+          <p class="text-sm text-[var(--muted-foreground)] max-w-2xl">
+            Complete shareable guide covering every module, visual architecture &amp; trading flowcharts, installation README, subscription tiers, security design, and API reference for stocks, Nifty 50, Bank Nifty, and options analysis.
+          </p>
+        </div>
+
+        <div class="no-print flex flex-wrap lg:flex-col items-stretch sm:items-center lg:items-end gap-2 shrink-0">
+          <button type="button" id="themeToggle" class="theme-btn" aria-label="Toggle Light/Dark theme">Dark Mode</button>
+          <button type="button" id="printBtn"
+                  class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 6 2 18 2 18 9"></polyline>
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+              <rect x="6" y="14" width="12" height="8"></rect>
+            </svg>
+            Print / Save Complete PDF
+          </button>
+          <p class="text-xs text-[var(--muted-foreground)]">
+            Printing exports all 5 sections automatically
+          </p>
+        </div>
+      </div>
+
+      <!-- Quick KPI Summary Strip -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mt-6 pt-5 border-t border-[var(--border)]">
+        <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-3">
+          <div class="text-xs text-[var(--muted-foreground)]">Analytics Modules</div>
+          <div class="text-lg font-bold text-[var(--foreground)] mt-0.5">6 Engines</div>
+        </div>
+        <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-3">
+          <div class="text-xs text-[var(--muted-foreground)]">Dashboard Tabs</div>
+          <div class="text-lg font-bold text-[var(--foreground)] mt-0.5">6 Views</div>
+        </div>
+        <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-3">
+          <div class="text-xs text-[var(--muted-foreground)]">Strategy Modes</div>
+          <div class="text-lg font-bold text-[var(--foreground)] mt-0.5">3 Adaptive</div>
+        </div>
+        <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-3">
+          <div class="text-xs text-[var(--muted-foreground)]">Paper Wallet</div>
+          <div class="text-lg font-bold text-[var(--success)] mt-0.5">₹1,00,000</div>
+        </div>
+        <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-3">
+          <div class="text-xs text-[var(--muted-foreground)]">REST Endpoints</div>
+          <div class="text-lg font-bold text-[var(--foreground)] mt-0.5">43 Routes</div>
+        </div>
+        <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-3">
+          <div class="text-xs text-[var(--muted-foreground)]">Broker Security</div>
+          <div class="text-lg font-bold text-[var(--primary)] mt-0.5">AES-256-GCM</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Primary Section Tabs -->
+    <nav class="no-print flex flex-wrap gap-2 p-2 rounded-2xl bg-[var(--card)] border border-[var(--border)] sticky top-2 z-20" role="tablist" aria-label="Guide Sections">
+      <button type="button" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold border border-transparent text-[var(--foreground)] hover:bg-[var(--accent)] transition cursor-pointer"
+              role="tab" aria-selected="true" data-panel="overview">
+        1. Overview &amp; Features
+      </button>
+      <button type="button" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold border border-transparent text-[var(--foreground)] hover:bg-[var(--accent)] transition cursor-pointer"
+              role="tab" aria-selected="false" data-panel="flowcharts">
+        2. Flowcharts
+      </button>
+      <button type="button" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold border border-transparent text-[var(--foreground)] hover:bg-[var(--accent)] transition cursor-pointer"
+              role="tab" aria-selected="false" data-panel="readme">
+        3. README &amp; Setup
+      </button>
+      <button type="button" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold border border-transparent text-[var(--foreground)] hover:bg-[var(--accent)] transition cursor-pointer"
+              role="tab" aria-selected="false" data-panel="plans">
+        4. Plans &amp; Security
+      </button>
+      <button type="button" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold border border-transparent text-[var(--foreground)] hover:bg-[var(--accent)] transition cursor-pointer"
+              role="tab" aria-selected="false" data-panel="api">
+        5. API &amp; Project Layout
+      </button>
+    </nav>
+
+    <!-- ==================== TAB 1: OVERVIEW & FEATURES ==================== -->
+    <main id="panel-overview" class="space-y-6">
+      <section class="card-box rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 sm:p-6 space-y-5">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold text-[var(--foreground)]">Complete Feature Catalog</h2>
+            <p class="text-sm text-[var(--muted-foreground)]">Every analytical module, automation capability, security guardrail, and user workflow built into MarketScope.</p>
+          </div>
+          <div class="no-print flex flex-wrap items-center gap-2">
+            <input id="featureSearch" type="search" placeholder="Filter features..."
+                   class="px-3 py-1.5 rounded-xl text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] w-44 sm:w-52" />
+          </div>
+        </div>
+
+        <div class="no-print flex flex-wrap gap-2" id="featureFilters">
+          <button type="button" class="filter-chip px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer" data-cat="all" aria-pressed="true">All Features (16)</button>
+          <button type="button" class="filter-chip px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer" data-cat="analytics" aria-pressed="false">Analytics (6)</button>
+          <button type="button" class="filter-chip px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer" data-cat="autotrade" aria-pressed="false">Auto-Trade &amp; UI (4)</button>
+          <button type="button" class="filter-chip px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer" data-cat="security" aria-pressed="false">Security &amp; Admin (4)</button>
+          <button type="button" class="filter-chip px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer" data-cat="billing" aria-pressed="false">Billing &amp; Paper (2)</button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4" id="featuresGrid">
+          <!-- Analytics 6 -->
+          <article class="feature-card rounded-xl bg-[var(--background)] border border-[var(--border)] p-4 space-y-2" data-cat="analytics">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="text-sm font-bold text-[var(--foreground)]">1. Support &amp; Resistance Confluence Engine</h3>
+              <span class="px-2 py-0.5 rounded-md text-xs font-medium bg-[var(--accent)] text-[var(--foreground)] shrink-0">Free</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">Daily &amp; Weekly Classic, Camarilla, and Fibonacci pivots, clustered fractal swing highs/lows, dynamic EMAs (20/50/200), Bollinger Bands, ATR-14 expected 1-day range, and psychological round numbers fused with Option Chain OI walls into scored confluence zones.</p>
+            <div class="text-xs mono text-[var(--primary)]">engine/levels.py</div>
+          </article>
+
+          <article class="feature-card rounded-xl bg-[var(--background)] border border-[var(--border)] p-4 space-y-2" data-cat="analytics">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="text-sm font-bold text-[var(--foreground)]">2. Option Chain &amp; OI Walls Analyzer</h3>
+              <span class="px-2 py-0.5 rounded-md text-xs font-medium bg-[var(--accent)] text-[var(--foreground)] shrink-0">Pro</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">Top Call OI walls (resistance) and Put OI walls (support), fresh writing vs. short-covering / unwinding classification (<code class="text-xs">Change in OI</code>), overall &amp; near-ATM Put-Call Ratio (PCR), Max Pain strike, IV Skew, and ATM Straddle implied move.</p>
+            <div class="text-xs mono text-[var(--primary)]">engine/options_analyzer.py</div>
+          </article>
+
+          <article class="feature-card rounded-xl bg-[var(--background)] border border-[var(--border)] p-4 space-y-2" data-cat="analytics">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="text-sm font-bold text-[var(--foreground)]">3. 5paisa OpenAPI Read-Only Adapter</h3>
+              <span class="px-2 py-0.5 rounded-md text-xs font-medium bg-[var(--accent)] text-[var(--foreground)] shrink-0">Pro</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">Fetches live NSE historical candles and nearest-expiry Option Chain OI/LTP/IV through the official <code class="text-xs">py5paisa</code> SDK. Strictly read-only — never calls order placement, modification, or cancellation endpoints. Supports daily JWT, OAuth RequestToken, or TOTP.</p>
+            <div class="text-xs mono text-[var(--primary)]">engine/broker_5paisa.py</div>
+          </article>
+
+          <article class="feature-card rounded-xl bg-[var(--background)] border border-[var(--border)] p-4 space-y-2" data-cat="analytics">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="text-sm font-bold text-[var(--foreground)]">4. Financial News Sentiment Analyzer</h3>
+              <span class="px-2 py-0.5 rounded-md text-xs font-medium bg-[var(--accent)] text-[var(--foreground)] shrink-0">Free</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">Weighted ensemble scoring using <strong>vaderSentiment (0.55×)</strong>, <strong>TextBlob (0.20×)</strong>, and a curated financial-domain lexicon (+ optional <code class="text-xs">ProsusAI/finbert</code> via <code class="text-xs">--finbert</code>). Pulls Yahoo Finance &amp; Google News RSS headlines (India locale) and votes as the 4th signal in Signal Synthesis.</p>
+            <div class="text-xs mono text-[var(--primary)]">engine/news_sentiment.py</div>
+          </article>
+
+          <article class="feature-card rounded-xl bg-[var(--background)] border border-[var(--border)] p-4 space-y-2" data-cat="analytics">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="text-sm font-bold text-[var(--foreground)]">5. Nifty 50 Bulk Downloader &amp; Scanner</h3>
+              <span class="px-2 py-0.5 rounded-md text-xs font-medium bg-[var(--accent)] text-[var(--foreground)] shrink-0">Pro</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">Verified December 2026 list of all 50 Nifty constituents across 20 sectors plus <code class="text-xs">^NSEI</code> and <code class="text-xs">^INDIAVIX</code>. Batch <code class="text-xs">yfinance</code> download with retry fallback, breadth stats (advancers/decliners, % above EMA 50, distance to 20d high), and clickable local cache loading.</p>
+            <div class="text-xs mono text-[var(--primary)]">engine/nifty50_downloader.py</div>
+          </article>
+
+          <article class="feature-card rounded-xl bg-[var(--background)] border border-[var(--border)] p-4 space-y-2" data-cat="analytics">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="text-sm font-bold text-[var(--foreground)]">6. Walk-Forward ML &amp; Backtesting Engine</h3>
+              <span class="px-2 py-0.5 rounded-md text-xs font-medium bg-[var(--accent)] text-[var(--foreground)] shrink-0">Pro</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">Strictly causal features with purged walk-forward <code class="text-xs">TimeSeriesSplit</code> (zero look-ahead leakage). Compares Logistic Regression, Random Forest, Gradient Boosting &amp; Ensemble, predicts R1 touch probability, and reports net equity curve, Sharpe, drawdown, win rate, and low-AUC warnings.</p>
+            <div class="text-xs mono text-[var(--primary)]">engine/ml_backtest.py</div>
+          </article>
+
+          <!-- Auto-Trade & UI 4 -->
+          <article class="feature-card rounded-xl bg-[var(--background)] border border-[var(--border)] p-4 space-y-2" data-cat="autotrade">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="text-sm font-bold text-[var(--foreground)]">7. Adaptive CE/PE Automated Engine</h3>
+              <span class="px-2 py-0.5 rounded-md text-xs font-medium bg-[var(--accent)] text-[var(--foreground)] shrink-0">Paper / Live</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">Five strategy modes (<code class="text-xs">AUTO_SWITCH_CE_PE</code>, <code class="text-xs">REGIME_ADAPTIVE</code>, <code class="text-xs">ML_META_STRATEGY</code>, <code class="text-xs">BREAKOUT_BUY_CE</code>, <code class="text-xs">REJECTION_BUY_PE</code>), smoothed resistance, <code class="text-xs">tested_resistance</code> latch, dynamic ATR buffers, <strong>Market Regime Filter</strong>, <strong>ML Meta-Labeling</strong>, <strong>Triple-Barrier Targets &amp; TIME_STOP</strong>, <strong>Vol-Aware Sizing &amp; Dynamic Stops</strong>, optional news sentiment gate, direction-flip CE↔PE switching, profit-activated trailing SL, spot-anchored PE invalidation, max trades/session, and optional IST square-off (<code class="text-xs">15:20</code>).</p>
+            <div class="text-xs mono text-[var(--primary)]">engine/auto_trader.py · <a href="auto_trader_flowchart.html" class="underline">Flowcharts ↗</a></div>
+          </article>
+
+          <article class="feature-card rounded-xl bg-[var(--background)] border border-[var(--border)] p-4 space-y-2" data-cat="autotrade">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="text-sm font-bold text-[var(--foreground)]">8. Interactive Option Contract Picker</h3>
+              <span class="px-2 py-0.5 rounded-md text-xs font-medium bg-[var(--accent)] text-[var(--foreground)] shrink-0">UI</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">Choose an exact underlying, expiry date, option type (<code class="text-xs">CE</code> / <code class="text-xs">PE</code>), and strike price directly in the UI with live theoretical or broker LTP quotes, then open immediately or enable automatic open/close management (<code class="text-xs">autoStart</code>).</p>
+            <div class="text-xs mono text-[var(--primary)]">GET /api/auto/contracts</div>
+          </article>
+
+          <article class="feature-card rounded-xl bg-[var(--background)] border border-[var(--border)] p-4 space-y-2" data-cat="autotrade">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="text-sm font-bold text-[var(--foreground)]">9. Time-Series PnL Graph &amp; Daily PnL</h3>
+              <span class="px-2 py-0.5 rounded-md text-xs font-medium bg-[var(--accent)] text-[var(--foreground)] shrink-0">Isolated</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">Interactive inline SVG PnL-over-time curve with entry/exit markers, separate Paper vs. Live views, realized/unrealized/total metrics, plus a per-user <strong>My Daily PnL &amp; Trade Details</strong> table breaking down every trade taken by day.</p>
+            <div class="text-xs mono text-[var(--primary)]">GET /api/auto/daily-pnl</div>
+          </article>
+
+          <article class="feature-card rounded-xl bg-[var(--background)] border border-[var(--border)] p-4 space-y-2" data-cat="autotrade">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="text-sm font-bold text-[var(--foreground)]">10. Hover Tooltips for Every Indicator</h3>
+              <span class="px-2 py-0.5 rounded-md text-xs font-medium bg-[var(--accent)] text-[var(--foreground)] shrink-0">UX</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">Viewport-aware floating tooltips delivering crisp 1–2 line plain-English meanings for EMA 20/50/200, RSI, Bollinger %B, Rel. Volume, Signal Synthesis votes, S/R confluence zones, source tags, pivots, Fibonacci levels, KPI cards, Options metrics, and Auto-Trade signal states.</p>
+            <div class="text-xs mono text-[var(--primary)]">public/tooltips.js</div>
+          </article>
+
+          <!-- Security & Admin 4 -->
+          <article class="feature-card rounded-xl bg-[var(--background)] border border-[var(--border)] p-4 space-y-2" data-cat="security">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="text-sm font-bold text-[var(--foreground)]">11. Login Gate, Lockout &amp; Password Reset</h3>
+              <span class="px-2 py-0.5 rounded-md text-xs font-medium bg-[var(--accent)] text-[var(--foreground)] shrink-0">Security</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">Mandatory full-screen login gate on load. Supports username or email sign-in, <code class="text-xs">scrypt</code> password hashing, automatic <strong>account lockout after 10 failed attempts</strong> (HTTP <code class="text-xs">423 Locked</code>), and a 2-step 15-minute single-use password reset code (printed to server console or issued by Admin — never leaked in HTTP responses).</p>
+            <div class="text-xs mono text-[var(--primary)]">server/auth.js</div>
+          </article>
+
+          <article class="feature-card rounded-xl bg-[var(--background)] border border-[var(--border)] p-4 space-y-2" data-cat="security">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="text-sm font-bold text-[var(--foreground)]">12. Strict Per-User Data Isolation</h3>
+              <span class="px-2 py-0.5 rounded-md text-xs font-medium bg-[var(--accent)] text-[var(--foreground)] shrink-0">RBAC</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">Every query for positions, PnL curves, daily PnL breakdowns, automation configs, trade events, billing payments, and login activity is strictly scoped by <code class="text-xs">WHERE user_id = ?</code>. User X can only view and manage their own activity.</p>
+            <div class="text-xs mono text-[var(--primary)]">server/db.js · server/tradingService.js</div>
+          </article>
+
+          <article class="feature-card rounded-xl bg-[var(--background)] border border-[var(--border)] p-4 space-y-2" data-cat="security">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="text-sm font-bold text-[var(--foreground)]">13. AES-256-GCM Broker Credential Vault</h3>
+              <span class="px-2 py-0.5 rounded-md text-xs font-medium bg-[var(--accent)] text-[var(--foreground)] shrink-0">Auto-Trade</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">Each subscriber's 5paisa credentials are encrypted at rest with AES-256-GCM, masked in API responses, and passed to the execution script strictly via <strong>stdin JSON</strong> — never through CLI arguments, environment variables, or logs.</p>
+            <div class="text-xs mono text-[var(--primary)]">server/brokerVault.js</div>
+          </article>
+
+          <article class="feature-card rounded-xl bg-[var(--background)] border border-[var(--border)] p-4 space-y-2" data-cat="security">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="text-sm font-bold text-[var(--foreground)]">14. Admin Live Sessions &amp; Control Console</h3>
+              <span class="px-2 py-0.5 rounded-md text-xs font-medium bg-[var(--accent)] text-[var(--foreground)] shrink-0">Admin</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">Real-time view of currently logged-in users, active sessions, login audit trail, locked accounts with one-click Unlock, Admin-issued password reset codes, Force Sign-Out session revocation, and manual subscription plan grants.</p>
+            <div class="text-xs mono text-[var(--primary)]">/api/admin/*</div>
+          </article>
+
+          <!-- Billing & Paper 2 -->
+          <article class="feature-card rounded-xl bg-[var(--background)] border border-[var(--border)] p-4 space-y-2" data-cat="billing">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="text-sm font-bold text-[var(--foreground)]">15. Razorpay Subscriptions &amp; Sandbox</h3>
+              <span class="px-2 py-0.5 rounded-md text-xs font-medium bg-[var(--accent)] text-[var(--foreground)] shrink-0">Billing</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">Tiered Free, Pro, and Auto-Trade subscriptions with Monthly/Yearly billing, HMAC-SHA256 payment verification, idempotent webhooks (<code class="text-xs">payment.captured</code>, <code class="text-xs">order.paid</code>, <code class="text-xs">payment.failed</code>), and automatic desktop Sandbox Checkout when live keys are blank.</p>
+            <div class="text-xs mono text-[var(--primary)]">server/razorpay.js</div>
+          </article>
+
+          <article class="feature-card rounded-xl bg-[var(--background)] border border-[var(--border)] p-4 space-y-2" data-cat="billing">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="text-sm font-bold text-[var(--foreground)]">16. Paper Trading Sandbox &amp; 1-Day Replay</h3>
+              <span class="px-2 py-0.5 rounded-md text-xs font-medium bg-[var(--accent)] text-[var(--foreground)] shrink-0">Free</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">Every registered user gets a <code class="text-xs">₹1,00,000</code> virtual wallet with Black-Scholes-Merton option pricing, slippage &amp; brokerage simulation, <strong>Simulate Tick</strong>, <strong>Run 1-Day Replay</strong>, one-click <strong>Kill Switch (Close All)</strong>, and full wallet reset — zero real capital at risk.</p>
+            <div class="text-xs mono text-[var(--primary)]">/api/auto/paper/*</div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Dashboard Tabs Overview -->
+      <section class="card-box rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 sm:p-6 space-y-4">
+        <h2 class="text-lg font-bold text-[var(--foreground)]">The 6 Dashboard Tabs (<span class="mono text-base font-medium">http://localhost:3050</span>)</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-4">
+            <div class="text-xs font-semibold text-[var(--primary)] mb-1">Tab 1 · Free</div>
+            <h3 class="text-sm font-bold">Levels &amp; Confluence</h3>
+            <p class="text-xs text-[var(--muted-foreground)] mt-1">Candlestick chart with crosshair, EMA 20/50, R1/R2/S1/S2 overlays, 4-vote Signal Synthesis, ATR range, and Pivot/Fibonacci matrix.</p>
+          </div>
+          <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-4">
+            <div class="text-xs font-semibold text-[var(--primary)] mb-1">Tab 2 · Pro</div>
+            <h3 class="text-sm font-bold">Options &amp; OI Walls</h3>
+            <p class="text-xs text-[var(--muted-foreground)] mt-1">Mirrored Call vs. Put OI bar chart, Max Pain marker, PCR/Straddle/Skew KPI cards, top OI walls table, and CSV uploader.</p>
+          </div>
+          <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-4">
+            <div class="text-xs font-semibold text-[var(--primary)] mb-1">Tab 3 · Pro</div>
+            <h3 class="text-sm font-bold">ML &amp; Backtest</h3>
+            <p class="text-xs text-[var(--muted-foreground)] mt-1">Directional probability gauge, R1 touch probability, out-of-sample equity curve, model comparison table, feature importance, and trade log.</p>
+          </div>
+          <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-4">
+            <div class="text-xs font-semibold text-[var(--primary)] mb-1">Tab 4 · Free / Pro</div>
+            <h3 class="text-sm font-bold">News &amp; Nifty 50</h3>
+            <p class="text-xs text-[var(--muted-foreground)] mt-1">Sentiment polarity meter, scored headlines table, Nifty 50 breadth KPIs, bulk downloader, search/sector filter, and clickable 50-stock scanner.</p>
+          </div>
+          <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-4">
+            <div class="text-xs font-semibold text-[var(--primary)] mb-1">Tab 5 · Paper (Free) / Live (Auto-Trade)</div>
+            <h3 class="text-sm font-bold">Auto-Trade &amp; PnL</h3>
+            <p class="text-xs text-[var(--muted-foreground)] mt-1">Option Picker, strategy &amp; adaptive risk controls, Signal Decision card, live PnL Over Time graph, Kill Switch, and isolated Daily PnL details.</p>
+          </div>
+          <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-4">
+            <div class="text-xs font-semibold text-[var(--primary)] mb-1">Tab 6 · All Users / Admin</div>
+            <h3 class="text-sm font-bold">Broker &amp; Billing</h3>
+            <p class="text-xs text-[var(--muted-foreground)] mt-1">Razorpay checkout (or Sandbox), payment history, encrypted 5paisa credential vault, personal login activity, and Admin Live Sessions console.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== TAB 2: FLOWCHARTS ==================== -->
+    <section id="panel-flowcharts" class="panel-hidden print-break space-y-6">
+
+      <!-- Flowchart 1: System Architecture -->
+      <div class="card-box rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 sm:p-6 space-y-4">
+        <div>
+          <span class="text-xs font-semibold text-[var(--primary)] uppercase tracking-wider">Flowchart 1 of 3</span>
+          <h2 class="text-xl font-bold text-[var(--foreground)]">End-to-End System Architecture</h2>
+          <p class="text-sm text-[var(--muted-foreground)]">How browser requests flow through authentication, encrypted storage, billing, and the stdin-JSON execution bridge to market data and broker APIs.</p>
+        </div>
+        <div class="overflow-x-auto rounded-xl bg-[var(--background)] border border-[var(--border)] p-3">
+          <svg class="flow-svg w-full min-w-[880px]" viewBox="0 0 980 390" role="img" aria-label="MarketScope System Architecture Flowchart">
+            <defs>
+              <marker id="arrow1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--primary)"></path>
+              </marker>
+              <marker id="arrow1Muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--muted-foreground)"></path>
+              </marker>
+            </defs>
+
+            <!-- Layer Labels -->
+            <text x="90" y="24" text-anchor="middle" class="svg-sub" font-weight="700">1. CLIENT UI</text>
+            <text x="315" y="24" text-anchor="middle" class="svg-sub" font-weight="700">2. EXPRESS API LAYER</text>
+            <text x="545" y="24" text-anchor="middle" class="svg-sub" font-weight="700">3. SERVICES &amp; STORAGE</text>
+            <text x="765" y="24" text-anchor="middle" class="svg-sub" font-weight="700">4. ANALYTICS &amp; ENGINE</text>
+            <text x="915" y="24" text-anchor="middle" class="svg-sub" font-weight="700">5. EXTERNAL</text>
+
+            <!-- Column 1: Browser -->
+            <rect x="20" y="55" width="140" height="270" rx="12" fill="var(--card)" stroke="var(--primary)" stroke-width="2"></rect>
+            <text x="90" y="84" text-anchor="middle" class="svg-title">Web Dashboard</text>
+            <text x="90" y="106" text-anchor="middle" class="svg-sub">public/index.html</text>
+            <rect x="34" y="122" width="112" height="36" rx="8" fill="var(--accent)" stroke="var(--border)"></rect>
+            <text x="90" y="144" text-anchor="middle">Login Gate &amp; Tabs</text>
+            <rect x="34" y="168" width="112" height="36" rx="8" fill="var(--accent)" stroke="var(--border)"></rect>
+            <text x="90" y="190" text-anchor="middle">SVG Charts &amp; PnL</text>
+            <rect x="34" y="214" width="112" height="36" rx="8" fill="var(--accent)" stroke="var(--border)"></rect>
+            <text x="90" y="236" text-anchor="middle">Option Picker</text>
+            <rect x="34" y="260" width="112" height="36" rx="8" fill="var(--accent)" stroke="var(--border)"></rect>
+            <text x="90" y="282" text-anchor="middle">Hover Tooltips</text>
+
+            <!-- Column 2: Express Gateway -->
+            <rect x="225" y="55" width="180" height="270" rx="12" fill="var(--card)" stroke="var(--border)" stroke-width="2"></rect>
+            <text x="315" y="84" text-anchor="middle" class="svg-title">Node.js Server</text>
+            <text x="315" y="106" text-anchor="middle" class="svg-sub">server/index.js (:3050)</text>
+            <rect x="242" y="124" width="146" height="44" rx="8" fill="var(--secondary)" stroke="var(--border)"></rect>
+            <text x="315" y="143" text-anchor="middle" font-weight="600">Auth &amp; Session Guard</text>
+            <text x="315" y="160" text-anchor="middle" class="svg-sub">HttpOnly Cookie · 423 Lock</text>
+            <rect x="242" y="180" width="146" height="44" rx="8" fill="var(--secondary)" stroke="var(--border)"></rect>
+            <text x="315" y="199" text-anchor="middle" font-weight="600">Plan / Role RBAC</text>
+            <text x="315" y="216" text-anchor="middle" class="svg-sub">Free · Pro · Auto · Admin</text>
+            <rect x="242" y="236" width="146" height="44" rx="8" fill="var(--secondary)" stroke="var(--border)"></rect>
+            <text x="315" y="255" text-anchor="middle" font-weight="600">Rate Limiter &amp; CORS</text>
+            <text x="315" y="272" text-anchor="middle" class="svg-sub">security.js · Auto-Scheduler</text>
+
+            <!-- Column 3: Services & Storage -->
+            <rect x="460" y="55" width="170" height="80" rx="10" fill="var(--card)" stroke="var(--chart-1)" stroke-width="2"></rect>
+            <text x="545" y="82" text-anchor="middle" font-weight="700">SQLite (sql.js WASM)</text>
+            <text x="545" y="101" text-anchor="middle" class="svg-sub">data/marketscope.db</text>
+            <text x="545" y="119" text-anchor="middle" class="svg-sub">Users · Positions · PnL</text>
+
+            <rect x="460" y="150" width="170" height="80" rx="10" fill="var(--card)" stroke="var(--warning)" stroke-width="2"></rect>
+            <text x="545" y="177" text-anchor="middle" font-weight="700">Broker Vault</text>
+            <text x="545" y="196" text-anchor="middle" class="svg-sub">AES-256-GCM Encrypted</text>
+            <text x="545" y="214" text-anchor="middle" class="svg-sub">Zero secrets in logs/APIs</text>
+
+            <rect x="460" y="245" width="170" height="80" rx="10" fill="var(--card)" stroke="var(--success)" stroke-width="2"></rect>
+            <text x="545" y="272" text-anchor="middle" font-weight="700">Razorpay Billing</text>
+            <text x="545" y="291" text-anchor="middle" class="svg-sub">HMAC-SHA256 Verify</text>
+            <text x="545" y="309" text-anchor="middle" class="svg-sub">Live API or Sandbox</text>
+
+            <!-- Column 4: Python Engine -->
+            <rect x="680" y="55" width="170" height="125" rx="10" fill="var(--card)" stroke="var(--chart-2)" stroke-width="2"></rect>
+            <text x="765" y="81" text-anchor="middle" font-weight="700">Analytics Modules</text>
+            <text x="765" y="102" text-anchor="middle" class="svg-sub">levels.py · options_analyzer.py</text>
+            <text x="765" y="121" text-anchor="middle" class="svg-sub">ml_backtest.py · news_sentiment.py</text>
+            <text x="765" y="140" text-anchor="middle" class="svg-sub">nifty50_downloader.py</text>
+            <text x="765" y="159" text-anchor="middle" class="svg-sub">broker_5paisa.py (read-only)</text>
+
+            <rect x="680" y="200" width="170" height="125" rx="10" fill="var(--card)" stroke="var(--error)" stroke-width="2"></rect>
+            <text x="765" y="226" text-anchor="middle" font-weight="700">auto_trader.py</text>
+            <text x="765" y="247" text-anchor="middle" class="svg-sub">Adaptive CE/PE Signals</text>
+            <text x="765" y="266" text-anchor="middle" class="svg-sub">Black-Scholes Paper Sim</text>
+            <text x="765" y="285" text-anchor="middle" class="svg-sub">5paisa Live Order Bridge</text>
+            <text x="765" y="304" text-anchor="middle" class="svg-sub">Creds via stdin JSON only</text>
+
+            <!-- Column 5: External -->
+            <rect x="875" y="55" width="90" height="75" rx="10" fill="var(--accent)" stroke="var(--border)" stroke-width="1.5"></rect>
+            <text x="920" y="88" text-anchor="middle" font-weight="600">Yahoo &amp;</text>
+            <text x="920" y="106" text-anchor="middle" class="svg-sub">News RSS</text>
+
+            <rect x="875" y="150" width="90" height="75" rx="10" fill="var(--accent)" stroke="var(--border)" stroke-width="1.5"></rect>
+            <text x="920" y="183" text-anchor="middle" font-weight="600">5paisa</text>
+            <text x="920" y="201" text-anchor="middle" class="svg-sub">OpenAPI</text>
+
+            <rect x="875" y="245" width="90" height="80" rx="10" fill="var(--accent)" stroke="var(--border)" stroke-width="1.5"></rect>
+            <text x="920" y="278" text-anchor="middle" font-weight="600">Razorpay</text>
+            <text x="920" y="296" text-anchor="middle" class="svg-sub">Webhooks</text>
+
+            <!-- Arrows -->
+            <line x1="160" y1="190" x2="225" y2="190" stroke="var(--primary)" stroke-width="2" marker-end="url(#arrow1)"></line>
+            <text x="192" y="180" text-anchor="middle" class="svg-sub">HTTPS</text>
+
+            <line x1="405" y1="120" x2="460" y2="95" stroke="var(--primary)" stroke-width="2" marker-end="url(#arrow1)"></line>
+            <line x1="405" y1="190" x2="460" y2="190" stroke="var(--primary)" stroke-width="2" marker-end="url(#arrow1)"></line>
+            <line x1="405" y1="260" x2="460" y2="285" stroke="var(--primary)" stroke-width="2" marker-end="url(#arrow1)"></line>
+
+            <line x1="630" y1="95" x2="680" y2="115" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arrow1Muted)"></line>
+            <line x1="630" y1="190" x2="680" y2="250" stroke="var(--warning)" stroke-width="2" marker-end="url(#arrow1)"></line>
+            <text x="655" y="240" text-anchor="middle" class="svg-sub">stdin</text>
+
+            <line x1="850" y1="95" x2="875" y2="95" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arrow1Muted)"></line>
+            <line x1="850" y1="255" x2="875" y2="195" stroke="var(--primary)" stroke-width="1.8" marker-end="url(#arrow1)"></line>
+            <line x1="850" y1="145" x2="875" y2="178" stroke="var(--muted-foreground)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrow1Muted)"></line>
+            <path d="M 630 295 Q 760 365 875 295" fill="none" stroke="var(--success)" stroke-width="1.8" marker-end="url(#arrow1)"></path>
+            <text x="760" y="352" text-anchor="middle" class="svg-sub">Order Create · Signature Verify · Webhooks</text>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Flowchart 2: User Login, Lockout & Subscription Flow -->
+      <div class="card-box rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 sm:p-6 space-y-4">
+        <div>
+          <span class="text-xs font-semibold text-[var(--primary)] uppercase tracking-wider">Flowchart 2 of 3</span>
+          <h2 class="text-xl font-bold text-[var(--foreground)]">Login Gate, 10-Fail Lockout, Password Reset &amp; Subscription Flow</h2>
+          <p class="text-sm text-[var(--muted-foreground)]">Every visitor authenticates first, accounts lock automatically after 10 bad passwords, and subscription tiers unlock analytics, vault, and live execution.</p>
+        </div>
+        <div class="overflow-x-auto rounded-xl bg-[var(--background)] border border-[var(--border)] p-3">
+          <svg class="flow-svg w-full min-w-[880px]" viewBox="0 0 980 415" role="img" aria-label="Login, Lockout and Subscription Flowchart">
+            <defs>
+              <marker id="arrow2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--primary)"></path>
+              </marker>
+              <marker id="arrow2Err" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--error)"></path>
+              </marker>
+              <marker id="arrow2Ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--success)"></path>
+              </marker>
+            </defs>
+
+            <!-- Start -->
+            <rect x="20" y="120" width="130" height="58" rx="28" fill="var(--primary)" stroke="var(--primary)"></rect>
+            <text x="85" y="145" text-anchor="middle" class="svg-badge">Open App</text>
+            <text x="85" y="164" text-anchor="middle" class="svg-badge">Login Gate</text>
+
+            <!-- Auth Decision -->
+            <polygon points="265,98 355,149 265,200 175,149" fill="var(--card)" stroke="var(--primary)" stroke-width="2"></polygon>
+            <text x="265" y="145" text-anchor="middle" font-weight="700">Valid Login</text>
+            <text x="265" y="162" text-anchor="middle" class="svg-sub">scrypt match?</text>
+
+            <!-- Arrow Start -> Decision -->
+            <line x1="150" y1="149" x2="175" y2="149" stroke="var(--primary)" stroke-width="2" marker-end="url(#arrow2)"></line>
+
+            <!-- Fail Branch Up -->
+            <line x1="265" y1="98" x2="265" y2="66" stroke="var(--error)" stroke-width="2" marker-end="url(#arrow2Err)"></line>
+            <text x="282" y="85" font-weight="600" fill="var(--error)">No</text>
+            <rect x="180" y="18" width="170" height="48" rx="8" fill="var(--card)" stroke="var(--error)" stroke-width="1.8"></rect>
+            <text x="265" y="38" text-anchor="middle" font-weight="600">Increment Fail Counter</text>
+            <text x="265" y="55" text-anchor="middle" class="svg-sub">Audit IP &amp; timestamp</text>
+
+            <!-- 10 fails Lock -->
+            <line x1="350" y1="42" x2="430" y2="42" stroke="var(--error)" stroke-width="2" marker-end="url(#arrow2Err)"></line>
+            <text x="390" y="34" text-anchor="middle" class="svg-sub">&gt;= 10</text>
+            <rect x="430" y="14" width="215" height="56" rx="8" fill="var(--card)" stroke="var(--error)" stroke-width="2.2"></rect>
+            <text x="537" y="36" text-anchor="middle" font-weight="700" fill="var(--error)">423 Account Locked</text>
+            <text x="537" y="54" text-anchor="middle" class="svg-sub">Admin Unlock required in Console</text>
+
+            <!-- Forgot Password Branch Down -->
+            <rect x="165" y="255" width="200" height="66" rx="10" fill="var(--card)" stroke="var(--warning)" stroke-width="1.8"></rect>
+            <text x="265" y="280" text-anchor="middle" font-weight="700">Forgot Password Flow</text>
+            <text x="265" y="298" text-anchor="middle" class="svg-sub">8-char 1-time code (15 min TTL)</text>
+            <text x="265" y="314" text-anchor="middle" class="svg-sub">Console log or Admin-issued</text>
+            <line x1="85" y1="178" x2="85" y2="288" stroke="var(--muted-foreground)" stroke-width="1.6" stroke-dasharray="4 3"></line>
+            <line x1="85" y1="288" x2="165" y2="288" stroke="var(--muted-foreground)" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrow2)"></line>
+            <text x="125" y="280" text-anchor="middle" class="svg-sub">Reset</text>
+
+            <!-- Reset complete back to Login -->
+            <rect x="165" y="344" width="200" height="46" rx="8" fill="var(--accent)" stroke="var(--border)"></rect>
+            <text x="265" y="365" text-anchor="middle" font-weight="600">Set New Password</text>
+            <text x="265" y="381" text-anchor="middle" class="svg-sub">Revokes old sessions &amp; unlocks</text>
+            <line x1="265" y1="321" x2="265" y2="344" stroke="var(--warning)" stroke-width="1.8" marker-end="url(#arrow2)"></line>
+
+            <!-- Success Branch Right -->
+            <line x1="355" y1="149" x2="420" y2="149" stroke="var(--success)" stroke-width="2" marker-end="url(#arrow2Ok)"></line>
+            <text x="387" y="140" text-anchor="middle" font-weight="600" fill="var(--success)">Yes</text>
+
+            <rect x="420" y="114" width="185" height="70" rx="10" fill="var(--card)" stroke="var(--success)" stroke-width="2"></rect>
+            <text x="512" y="139" text-anchor="middle" font-weight="700">Create Secure Session</text>
+            <text x="512" y="157" text-anchor="middle" class="svg-sub">SHA-256 token in SQLite</text>
+            <text x="512" y="174" text-anchor="middle" class="svg-sub">HttpOnly; SameSite=Lax</text>
+
+            <!-- Fork into 3 Plan Tiers + Admin -->
+            <line x1="605" y1="149" x2="645" y2="149" stroke="var(--primary)" stroke-width="2"></line>
+            <line x1="645" y1="108" x2="645" y2="338" stroke="var(--primary)" stroke-width="2"></line>
+
+            <!-- Free -->
+            <line x1="645" y1="108" x2="680" y2="108" stroke="var(--primary)" stroke-width="2" marker-end="url(#arrow2)"></line>
+            <rect x="680" y="76" width="280" height="64" rx="10" fill="var(--card)" stroke="var(--chart-1)" stroke-width="1.8"></rect>
+            <text x="820" y="100" text-anchor="middle" font-weight="700">Free Plan (₹0)</text>
+            <text x="820" y="118" text-anchor="middle" class="svg-sub">Levels · News · ₹1L Paper Sandbox</text>
+            <text x="820" y="133" text-anchor="middle" class="svg-sub">Own Daily PnL &amp; History only</text>
+
+            <!-- Pro -->
+            <line x1="645" y1="184" x2="680" y2="184" stroke="var(--primary)" stroke-width="2" marker-end="url(#arrow2)"></line>
+            <rect x="680" y="152" width="280" height="64" rx="10" fill="var(--card)" stroke="var(--chart-2)" stroke-width="1.8"></rect>
+            <text x="820" y="176" text-anchor="middle" font-weight="700">Pro Plan (₹999/mo · Razorpay)</text>
+            <text x="820" y="194" text-anchor="middle" class="svg-sub">+ Options OI · ML Backtest · Nifty 50</text>
+            <text x="820" y="209" text-anchor="middle" class="svg-sub">Live Yahoo/5paisa Data · CSV Uploads</text>
+
+            <!-- Auto-Trade -->
+            <line x1="645" y1="260" x2="680" y2="260" stroke="var(--primary)" stroke-width="2" marker-end="url(#arrow2)"></line>
+            <rect x="680" y="228" width="280" height="64" rx="10" fill="var(--card)" stroke="var(--success)" stroke-width="1.8"></rect>
+            <text x="820" y="252" text-anchor="middle" font-weight="700">Auto-Trade (₹2,499/mo · Razorpay)</text>
+            <text x="820" y="270" text-anchor="middle" class="svg-sub">+ Encrypted 5paisa Broker Vault</text>
+            <text x="820" y="285" text-anchor="middle" class="svg-sub">Live CE/PE Execution · Kill Switch</text>
+
+            <!-- Admin -->
+            <line x1="645" y1="338" x2="680" y2="338" stroke="var(--primary)" stroke-width="2" marker-end="url(#arrow2)"></line>
+            <rect x="680" y="306" width="280" height="64" rx="10" fill="var(--card)" stroke="var(--warning)" stroke-width="2"></rect>
+            <text x="820" y="330" text-anchor="middle" font-weight="700">Admin Console (Role = admin)</text>
+            <text x="820" y="348" text-anchor="middle" class="svg-sub">See Who Is Logged In · Force Sign-Out</text>
+            <text x="820" y="363" text-anchor="middle" class="svg-sub">Unlock Accounts · Grant Plans · Reset Code</text>
+
+            <!-- Razorpay side callout -->
+            <rect x="420" y="228" width="185" height="66" rx="10" fill="var(--accent)" stroke="var(--success)" stroke-width="1.5" stroke-dasharray="4 3"></rect>
+            <text x="512" y="251" text-anchor="middle" font-weight="600">Upgrade Checkout</text>
+            <text x="512" y="269" text-anchor="middle" class="svg-sub">Razorpay HMAC Verify</text>
+            <text x="512" y="285" text-anchor="middle" class="svg-sub">or Desktop Sandbox</text>
+            <line x1="605" y1="260" x2="645" y2="260" stroke="var(--success)" stroke-width="1.6" stroke-dasharray="4 3"></line>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Flowchart 3: Automated CE/PE Trading & Exit Loop -->
+      <div class="card-box rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 sm:p-6 space-y-4">
+        <div>
+          <span class="text-xs font-semibold text-[var(--primary)] uppercase tracking-wider">Flowchart 3 of 3</span>
+          <h2 class="text-xl font-bold text-[var(--foreground)]">Automated CE/PE Options Trading &amp; Adaptive Exit Loop</h2>
+          <p class="text-sm text-[var(--muted-foreground)]">Decision flow executed by <span class="mono">engine/auto_trader.py</span> and <span class="mono">server/tradingService.js</span> for both Paper Testing and Live 5paisa trading. <a href="auto_trader_flowchart.html" class="text-[var(--primary)] font-semibold underline">Open detailed 4-diagram auto_trader flowchart ↗</a></p>
+        </div>
+        <div class="overflow-x-auto rounded-xl bg-[var(--background)] border border-[var(--border)] p-3">
+          <svg class="flow-svg w-full min-w-[880px]" viewBox="0 0 980 430" role="img" aria-label="Automated CE/PE Option Trading and Exit Loop Flowchart">
+            <defs>
+              <marker id="arrow3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--primary)"></path>
+              </marker>
+              <marker id="arrow3Ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--success)"></path>
+              </marker>
+              <marker id="arrow3Err" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--error)"></path>
+              </marker>
+            </defs>
+
+            <!-- Row 1: Signal Evaluation -->
+            <rect x="20" y="34" width="165" height="74" rx="10" fill="var(--card)" stroke="var(--primary)" stroke-width="2"></rect>
+            <text x="102" y="59" text-anchor="middle" font-weight="700">1. Load Strategy</text>
+            <text x="102" y="77" text-anchor="middle" class="svg-sub">5 Modes incl. REGIME</text>
+            <text x="102" y="94" text-anchor="middle" class="svg-sub">&amp; ML_META_STRATEGY</text>
+
+            <line x1="185" y1="71" x2="215" y2="71" stroke="var(--primary)" stroke-width="2" marker-end="url(#arrow3)"></line>
+
+            <rect x="215" y="34" width="190" height="74" rx="10" fill="var(--card)" stroke="var(--chart-1)" stroke-width="2"></rect>
+            <text x="310" y="59" text-anchor="middle" font-weight="700">2. Spot &amp; Regime</text>
+            <text x="310" y="77" text-anchor="middle" class="svg-sub">Smoothed Res + Latch</text>
+            <text x="310" y="94" text-anchor="middle" class="svg-sub">Bull / Bear / Range / Shock</text>
+
+            <line x1="405" y1="71" x2="435" y2="71" stroke="var(--primary)" stroke-width="2" marker-end="url(#arrow3)"></line>
+
+            <rect x="435" y="34" width="180" height="74" rx="10" fill="var(--card)" stroke="var(--chart-2)" stroke-width="2"></rect>
+            <text x="525" y="59" text-anchor="middle" font-weight="700">3. ML &amp; News Gates</text>
+            <text x="525" y="77" text-anchor="middle" class="svg-sub">Meta-Label + TB Plan</text>
+            <text x="525" y="94" text-anchor="middle" class="svg-sub">Regime &amp; News Filters</text>
+
+            <line x1="615" y1="71" x2="650" y2="71" stroke="var(--primary)" stroke-width="2" marker-end="url(#arrow3)"></line>
+
+            <!-- Decision Diamond -->
+            <polygon points="750,18 850,71 750,124 650,71" fill="var(--card)" stroke="var(--warning)" stroke-width="2"></polygon>
+            <text x="750" y="67" text-anchor="middle" font-weight="700">4. Signal</text>
+            <text x="750" y="84" text-anchor="middle" class="svg-sub">Spot vs. Res?</text>
+
+            <!-- Signal Outcomes -->
+            <line x1="850" y1="71" x2="872" y2="71" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arrow3)"></line>
+            <rect x="872" y="46" width="88" height="50" rx="8" fill="var(--accent)" stroke="var(--border)" stroke-width="1.5"></rect>
+            <text x="916" y="69" text-anchor="middle" font-weight="700">HOLD</text>
+            <text x="916" y="86" text-anchor="middle" class="svg-sub">Wait/Filter</text>
+
+            <!-- Breakout -> CE -->
+            <line x1="715" y1="106" x2="620" y2="170" stroke="var(--success)" stroke-width="2" marker-end="url(#arrow3Ok)"></line>
+            <text x="645" y="138" font-weight="600" fill="var(--success)">Breakout</text>
+            <rect x="485" y="168" width="160" height="56" rx="10" fill="var(--card)" stroke="var(--success)" stroke-width="2"></rect>
+            <text x="565" y="191" text-anchor="middle" font-weight="700" fill="var(--success)">BUY CE (Call)</text>
+            <text x="565" y="210" text-anchor="middle" class="svg-sub">Picker or ATM/OTM offset</text>
+
+            <!-- Rejection -> PE -->
+            <line x1="785" y1="106" x2="830" y2="170" stroke="var(--error)" stroke-width="2" marker-end="url(#arrow3Err)"></line>
+            <text x="822" y="138" font-weight="600" fill="var(--error)">Rejection</text>
+            <rect x="745" y="168" width="160" height="56" rx="10" fill="var(--card)" stroke="var(--error)" stroke-width="2"></rect>
+            <text x="825" y="191" text-anchor="middle" font-weight="700" fill="var(--error)">BUY PE (Put)</text>
+            <text x="825" y="210" text-anchor="middle" class="svg-sub">Picker or ATM/OTM offset</text>
+
+            <!-- Risk Guardrail Gate -->
+            <rect x="200" y="164" width="235" height="66" rx="10" fill="var(--card)" stroke="var(--warning)" stroke-width="2"></rect>
+            <text x="317" y="187" text-anchor="middle" font-weight="700">5. Guardrails &amp; Sizing</text>
+            <text x="317" y="205" text-anchor="middle" class="svg-sub">Vol-Aware Lots · Dyn SL/TGT</text>
+            <text x="317" y="221" text-anchor="middle" class="svg-sub">Loss Cap · Cooldown · Sq-Off</text>
+
+            <line x1="485" y1="196" x2="435" y2="196" stroke="var(--primary)" stroke-width="2" marker-end="url(#arrow3)"></line>
+            <path d="M 825 224 L 825 244 L 317 244 L 317 230" fill="none" stroke="var(--primary)" stroke-width="1.8" marker-end="url(#arrow3)"></path>
+
+            <!-- Execute Fill -->
+            <line x1="200" y1="196" x2="170" y2="196" stroke="var(--primary)" stroke-width="2" marker-end="url(#arrow3)"></line>
+            <rect x="20" y="164" width="150" height="66" rx="10" fill="var(--primary)" stroke="var(--primary)"></rect>
+            <text x="95" y="187" text-anchor="middle" class="svg-badge">6. Execute Order</text>
+            <text x="95" y="205" text-anchor="middle" class="svg-badge">Paper Sim (BS-M)</text>
+            <text x="95" y="221" text-anchor="middle" class="svg-badge">or Live 5paisa</text>
+
+            <!-- Down to MTM Monitoring Loop -->
+            <line x1="95" y1="230" x2="95" y2="282" stroke="var(--primary)" stroke-width="2" marker-end="url(#arrow3)"></line>
+
+            <rect x="20" y="282" width="560" height="118" rx="12" fill="var(--card)" stroke="var(--chart-3)" stroke-width="2"></rect>
+            <text x="300" y="307" text-anchor="middle" class="svg-title">7. Continuous Mark-to-Market Exit &amp; Risk Loop</text>
+            <text x="300" y="325" text-anchor="middle" class="svg-sub">Runs on live scheduler tick, manual Simulate Tick, or 1-Day Paper Replay</text>
+
+            <rect x="38" y="338" width="122" height="46" rx="7" fill="var(--accent)" stroke="var(--border)"></rect>
+            <text x="99" y="357" text-anchor="middle" font-weight="600">SL % / Target %</text>
+            <text x="99" y="374" text-anchor="middle" class="svg-sub">Static or Vol-Dyn</text>
+
+            <rect x="172" y="338" width="132" height="46" rx="7" fill="var(--accent)" stroke="var(--border)"></rect>
+            <text x="238" y="357" text-anchor="middle" font-weight="600">Trailing SL %</text>
+            <text x="238" y="374" text-anchor="middle" class="svg-sub">Profit-activated arm</text>
+
+            <rect x="316" y="338" width="130" height="46" rx="7" fill="var(--accent)" stroke="var(--border)"></rect>
+            <text x="381" y="357" text-anchor="middle" font-weight="600">PE Invalidation</text>
+            <text x="381" y="374" text-anchor="middle" class="svg-sub">Spot &gt;= Res + Buffer</text>
+
+            <rect x="458" y="338" width="106" height="46" rx="7" fill="var(--accent)" stroke="var(--border)"></rect>
+            <text x="511" y="357" text-anchor="middle" font-weight="600">TIME_STOP</text>
+            <text x="511" y="374" text-anchor="middle" class="svg-sub">TB · SqOff · Flip</text>
+
+            <!-- To Recording & PnL Graph -->
+            <line x1="580" y1="341" x2="640" y2="341" stroke="var(--success)" stroke-width="2" marker-end="url(#arrow3Ok)"></line>
+            <text x="610" y="331" text-anchor="middle" class="svg-sub">Close</text>
+
+            <rect x="640" y="290" width="320" height="102" rx="12" fill="var(--card)" stroke="var(--success)" stroke-width="2"></rect>
+            <text x="800" y="317" text-anchor="middle" class="svg-title">8. Close, Log &amp; Update PnL</text>
+            <text x="800" y="338" text-anchor="middle" class="svg-sub">Realized / Unrealized PnL Snapshots</text>
+            <text x="800" y="356" text-anchor="middle" class="svg-sub">Time-Series SVG PnL Graph + Markers</text>
+            <text x="800" y="374" text-anchor="middle" class="svg-sub">Per-User Daily PnL &amp; Direction-Flip CE↔PE</text>
+          </svg>
+        </div>
+
+        <div class="rounded-xl bg-[var(--accent)] border border-[var(--border)] p-4 text-xs text-[var(--foreground)]">
+          <strong>Key Safety Design — Spot-Anchored &amp; Quant-Gated Execution:</strong> Every breakout, rejection, and PE invalidation check compares the <strong>underlying spot price</strong> against the smoothed resistance zone + buffer — never mixing option premium with spot resistance. Enabling <code class="mono">ML_META_STRATEGY</code> activates all four recommended quant/ML safeguards together: <strong>Market Regime Filter</strong> (<code class="mono">REGIME_BLOCKED</code>), <strong>ML Meta-Labeling</strong> (<code class="mono">META_FILTERED</code>, walk-forward <code class="mono">sklearn</code> with stdlib logistic fallback), <strong>Triple-Barrier Targets</strong> (<code class="mono">TIME_STOP</code> vertical exit + News Gate), and <strong>Volatility-Aware Sizing &amp; Dynamic Stops</strong> (scales lots inversely with ATR/IV, never exceeding configured max lots).
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: README & SETUP ==================== -->
+    <section id="panel-readme" class="panel-hidden print-break space-y-6">
+
+      <!-- Installation & Quick Start -->
+      <div class="card-box rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 sm:p-6 space-y-5">
+        <div>
+          <h2 class="text-xl font-bold text-[var(--foreground)]">Desktop Installation &amp; Quick Start</h2>
+          <p class="text-sm text-[var(--muted-foreground)]">Self-hosted setup using pure-WASM <span class="mono">sql.js</span> — zero native C++ build tools needed on Windows, macOS, or Linux.</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-3.5">
+            <div class="text-xs font-bold text-[var(--foreground)]">Python 3.10+</div>
+            <p class="text-xs text-[var(--muted-foreground)] mt-1">On Windows, check <strong>“Add Python to PATH”</strong> during installation.</p>
+          </div>
+          <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-3.5">
+            <div class="text-xs font-bold text-[var(--foreground)]">Node.js 18+ LTS</div>
+            <p class="text-xs text-[var(--muted-foreground)] mt-1">Runs Express 5 server &amp; pure-WASM SQLite persistence.</p>
+          </div>
+          <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-3.5">
+            <div class="text-xs font-bold text-[var(--foreground)]">Git (Recommended)</div>
+            <p class="text-xs text-[var(--muted-foreground)] mt-1">Pull updates anytime with <code class="mono">git pull origin main</code>.</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-[var(--foreground)]">Clone &amp; Run — macOS / Linux</h3>
+              <button type="button" class="copy-btn no-print px-2.5 py-1 rounded-lg text-xs border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] cursor-pointer" data-copy="cmd-mac">Copy</button>
+            </div>
+            <pre id="cmd-mac" class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-3.5 text-xs overflow-x-auto"><code>git clone https://github.com/Shaileshkaran/market-decision-tool.git
+cd market-decision-tool
+chmod +x setup_mac_linux.sh start_mac_linux.sh
+./setup_mac_linux.sh
+# (Optional) edit .env with admin password / 5paisa / Razorpay keys
+./start_mac_linux.sh</code></pre>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-[var(--foreground)]">Clone &amp; Run — Windows (One-Click)</h3>
+              <button type="button" class="copy-btn no-print px-2.5 py-1 rounded-lg text-xs border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] cursor-pointer" data-copy="cmd-win">Copy</button>
+            </div>
+            <pre id="cmd-win" class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-3.5 text-xs overflow-x-auto"><code>git clone https://github.com/Shaileshkaran/market-decision-tool.git
+cd market-decision-tool
+REM 1. Double-click setup_windows.bat (creates .venv, installs deps, copies .env)
+REM 2. (Optional) edit .env in Notepad
+REM 3. Double-click start_windows.bat → opens http://localhost:3050</code></pre>
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-4 space-y-2">
+          <h3 class="text-sm font-bold text-[var(--foreground)]">Pulling Future Updates</h3>
+          <p class="text-xs text-[var(--muted-foreground)]">Run <code class="mono">git pull origin main</code>. If new dependencies were added, re-run <code class="mono">setup_windows.bat</code> or <code class="mono">./setup_mac_linux.sh</code>. Your <code class="mono">.env</code>, <code class="mono">data/marketscope.db</code>, and <code class="mono">data/nifty50/</code> are gitignored and never overwritten.</p>
+        </div>
+      </div>
+
+      <!-- Direct CLI Usage & Optional FinBERT -->
+      <div class="card-box rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 sm:p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-bold text-[var(--foreground)]">Direct Python CLI Usage</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Run every analytics engine standalone without opening the web dashboard. On Windows, replace <code class="mono">.venv/bin/python</code> with <code class="mono">.venv\Scripts\python.exe</code>.</p>
+          </div>
+          <button type="button" class="copy-btn no-print px-2.5 py-1 rounded-lg text-xs border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] cursor-pointer" data-copy="cmd-cli">Copy</button>
+        </div>
+        <pre id="cmd-cli" class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-3.5 text-xs overflow-x-auto"><code># 1. Verify 5paisa OpenAPI connection (prints boolean flags only — never secrets)
+.venv/bin/python engine/analyze.py --check-5paisa --pretty
+
+# 2. Download 2y daily OHLCV CSVs for all 50 Nifty stocks + ^NSEI + ^INDIAVIX
+.venv/bin/python engine/nifty50_downloader.py --period 2y --pretty
+.venv/bin/python engine/nifty50_downloader.py --status --pretty
+
+# 3. Score financial news sentiment (add --finbert if transformers + torch installed)
+.venv/bin/python engine/news_sentiment.py --symbol "RELIANCE.NS" --pretty
+
+# 4. Run full analysis JSON (nifty50_cache | live | sample | 5paisa | csv)
+.venv/bin/python engine/analyze.py --symbol "RELIANCE.NS" --source nifty50_cache --horizon 3 --pretty
+.venv/bin/python engine/analyze.py --symbol "^NSEI" --source 5paisa --horizon 1 --pretty
+.venv/bin/python engine/analyze.py --symbol "^NSEI" --source csv --csv my_ohlcv.csv --options-csv my_chain.csv --pretty
+
+# 5. Optional FinBERT transformer upgrade (~500 MB–2 GB download)
+.venv/bin/pip install transformers torch</code></pre>
+      </div>
+
+      <!-- Environment Variables Reference -->
+      <div class="card-box rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 sm:p-6 space-y-4">
+        <div>
+          <h2 class="text-lg font-bold text-[var(--foreground)]">Environment Variables (<span class="mono text-base">.env</span>)</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">Copied from <code class="mono">.env.example</code>. Never commit <code class="mono">.env</code> to Git. Placeholders only below.</p>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-left text-[var(--muted-foreground)]">
+                <th class="py-2 pr-4 font-semibold">Variable</th>
+                <th class="py-2 pr-4 font-semibold">Default / Example</th>
+                <th class="py-2 font-semibold">Purpose</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--border)]">
+              <tr><td class="py-2 pr-4 mono">PORT / HOST</td><td class="py-2 pr-4 mono">3050 / 127.0.0.1</td><td class="py-2">Local desktop binding. Set <code class="mono">HOST=0.0.0.0</code> behind HTTPS proxy when going public.</td></tr>
+              <tr><td class="py-2 pr-4 mono">NODE_ENV / SECURE_COOKIES</td><td class="py-2 pr-4 mono">development / false</td><td class="py-2">Set <code class="mono">production</code> &amp; <code class="mono">true</code> on HTTPS deployments.</td></tr>
+              <tr><td class="py-2 pr-4 mono">ALLOWED_ORIGINS</td><td class="py-2 pr-4 mono">https://yourdomain.com</td><td class="py-2">Comma-separated allowed CORS origins for production.</td></tr>
+              <tr><td class="py-2 pr-4 mono">APP_SESSION_SECRET</td><td class="py-2 pr-4 mono">&lt;auto-generated&gt;</td><td class="py-2">Session HMAC key (auto-saved in <code class="mono">data/.app_secrets.json</code> if blank).</td></tr>
+              <tr><td class="py-2 pr-4 mono">APP_ENCRYPTION_KEY</td><td class="py-2 pr-4 mono">&lt;64 hex chars&gt;</td><td class="py-2">AES-256-GCM key for encrypting per-user broker credentials at rest.</td></tr>
+              <tr><td class="py-2 pr-4 mono">ADMIN_USERNAME / ADMIN_EMAIL</td><td class="py-2 pr-4 mono">shailesh / optional</td><td class="py-2">Seeded Admin account identifier (keep password strictly in local <code class="mono">.env</code>).</td></tr>
+              <tr><td class="py-2 pr-4 mono">ADMIN_PASSWORD</td><td class="py-2 pr-4 mono">&lt;set-in-local-.env&gt;</td><td class="py-2">Admin login password (never commit or hardcode in source files).</td></tr>
+              <tr><td class="py-2 pr-4 mono">MAX_FAILED_LOGINS</td><td class="py-2 pr-4 mono">10</td><td class="py-2">Locks account (<code class="mono">423</code>) after this many consecutive failed login attempts.</td></tr>
+              <tr><td class="py-2 pr-4 mono">RESET_CODE_TTL_MINUTES</td><td class="py-2 pr-4 mono">15</td><td class="py-2">Expiration window for single-use 8-char password reset codes.</td></tr>
+              <tr><td class="py-2 pr-4 mono">RAZORPAY_KEY_ID / SECRET</td><td class="py-2 pr-4 mono">rzp_live_...</td><td class="py-2">Blank enables local Sandbox Checkout; fill both to charge via live Razorpay.</td></tr>
+              <tr><td class="py-2 pr-4 mono">RAZORPAY_WEBHOOK_SECRET</td><td class="py-2 pr-4 mono">&lt;webhook-secret&gt;</td><td class="py-2">Verifies <code class="mono">POST /api/webhooks/razorpay</code> events (<code class="mono">payment.captured</code>, <code class="mono">order.paid</code>, <code class="mono">payment.failed</code>).</td></tr>
+              <tr><td class="py-2 pr-4 mono">RAZORPAY_SANDBOX_FALLBACK</td><td class="py-2 pr-4 mono">true</td><td class="py-2">Set <code class="mono">false</code> before going public to forbid sandbox upgrades.</td></tr>
+              <tr><td class="py-2 pr-4 mono">PAPER_INITIAL_CAPITAL</td><td class="py-2 pr-4 mono">100000</td><td class="py-2">Starting virtual wallet (₹) assigned to each registered user.</td></tr>
+              <tr><td class="py-2 pr-4 mono">AUTO_SCHEDULER_INTERVAL_MS</td><td class="py-2 pr-4 mono">30000</td><td class="py-2">Background scheduler polling interval (min 10,000 ms).</td></tr>
+              <tr><td class="py-2 pr-4 mono">FIVEPAISA_* (or 5PAISA_*)</td><td class="py-2 pr-4 mono">App/User/Client/Token</td><td class="py-2">Optional server-side read-only credentials. Supports daily JWT (<code class="mono">FIVEPAISA_ACCESS_TOKEN</code>, valid until 11:59 PM IST), OAuth <code class="mono">5PAISA_RESPONSE_TOKEN</code>, or TOTP (<code class="mono">FIVEPAISA_PIN</code> + <code class="mono">FIVEPAISA_TOTP_SECRET</code>).</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- CSV Formats, Go-Live Checklist & Troubleshooting -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="card-box rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-4">
+          <h2 class="text-lg font-bold text-[var(--foreground)]">Expected CSV Formats</h2>
+          <div class="space-y-2 text-xs">
+            <p class="font-semibold text-[var(--foreground)]">OHLCV CSV (min 35 rows; 250+ recommended for ML CV):</p>
+            <pre class="rounded-lg bg-[var(--background)] border border-[var(--border)] p-2.5 overflow-x-auto"><code>date,open,high,low,close,volume</code></pre>
+            <p class="font-semibold text-[var(--foreground)] pt-2">Option Chain CSV (flexible NSE headers accepted):</p>
+            <pre class="rounded-lg bg-[var(--background)] border border-[var(--border)] p-2.5 overflow-x-auto"><code>strike,call_oi,call_chg_oi,call_iv,call_ltp,put_oi,put_chg_oi,put_iv,put_ltp</code></pre>
+            <p class="text-[var(--muted-foreground)] pt-1">Download starter templates from <code class="mono">/api/template/ohlcv</code> and <code class="mono">/api/template/options</code>.</p>
+          </div>
+
+          <h2 class="text-lg font-bold text-[var(--foreground)] pt-2">Troubleshooting</h2>
+          <ul class="space-y-2 text-xs text-[var(--muted-foreground)] list-disc pl-4">
+            <li><strong>Windows <code class="mono">python</code>/<code class="mono">node</code> not found:</strong> Reinstall Python checking “Add Python to PATH” + Node.js LTS, reopen terminal, re-run <code class="mono">setup_windows.bat</code>.</li>
+            <li><strong>5paisa falls back to demo:</strong> <code class="mono">FIVEPAISA_ACCESS_TOKEN</code> expires nightly at <strong>11:59 PM IST</strong>. Refresh it and run <code class="mono">--check-5paisa</code>.</li>
+            <li><strong><code class="mono">yfinance</code> timeout on 1–2 stocks:</strong> Automatic per-ticker retry runs; if rate-limited, wait 1–2 min and re-click Download.</li>
+            <li><strong>ML warning about AUC ≈ 0.50:</strong> Noisy/short series behave near a coin flip — inspect ROC-AUC, Brier score, and net return after costs before trusting signals.</li>
+          </ul>
+        </div>
+
+        <div class="card-box rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-4">
+          <h2 class="text-lg font-bold text-[var(--foreground)]">Checklist Before Going Public</h2>
+          <div class="space-y-2.5 text-xs">
+            <label class="checklist-item flex items-start gap-2.5 cursor-pointer">
+              <input type="checkbox" class="mt-0.5 accent-[var(--primary)]" />
+              <span>Serve behind an HTTPS reverse proxy (Nginx, Caddy, or Cloudflare Tunnel)</span>
+            </label>
+            <label class="checklist-item flex items-start gap-2.5 cursor-pointer">
+              <input type="checkbox" class="mt-0.5 accent-[var(--primary)]" />
+              <span>Set <code class="mono">HOST=0.0.0.0</code>, <code class="mono">NODE_ENV=production</code>, <code class="mono">SECURE_COOKIES=true</code>, and <code class="mono">ALLOWED_ORIGINS</code></span>
+            </label>
+            <label class="checklist-item flex items-start gap-2.5 cursor-pointer">
+              <input type="checkbox" class="mt-0.5 accent-[var(--primary)]" />
+              <span>Set explicit <code class="mono">APP_SESSION_SECRET</code> &amp; 64-hex-char <code class="mono">APP_ENCRYPTION_KEY</code>; back up <code class="mono">data/marketscope.db</code></span>
+            </label>
+            <label class="checklist-item flex items-start gap-2.5 cursor-pointer">
+              <input type="checkbox" class="mt-0.5 accent-[var(--primary)]" />
+              <span>Disable <code class="mono">RAZORPAY_SANDBOX_FALLBACK=false</code> and point webhook to <code class="mono">/api/webhooks/razorpay</code></span>
+            </label>
+            <label class="checklist-item flex items-start gap-2.5 cursor-pointer">
+              <input type="checkbox" class="mt-0.5 accent-[var(--primary)]" />
+              <span>Double-check live 5paisa lot sizes, contract scrip resolution, and minimal-lot end-to-end testing</span>
+            </label>
+            <label class="checklist-item flex items-start gap-2.5 cursor-pointer">
+              <input type="checkbox" class="mt-0.5 accent-[var(--primary)]" />
+              <span>Confirm applicable SEBI / exchange compliance requirements before onboarding public live-trading users</span>
+            </label>
+          </div>
+
+          <div class="rounded-xl bg-[var(--background)] border border-[var(--warning)] p-3.5 text-xs space-y-1">
+            <div class="font-bold text-[var(--warning)]">Disclaimer</div>
+            <p class="text-[var(--muted-foreground)]">MarketScope is for research, decision-support, and self-hosted automation testing only — <strong>not financial advice</strong>. Options trading carries substantial risk of loss. Always test thoroughly in Paper Trading mode first, treat resistance as a zone rather than a single tick, and use stop-losses and daily loss caps.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: PLANS & SECURITY ==================== -->
+    <section id="panel-plans" class="panel-hidden print-break space-y-6">
+      <div class="card-box rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 sm:p-6 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold text-[var(--foreground)]">Subscription Tiers (Razorpay Billing)</h2>
+            <p class="text-sm text-[var(--muted-foreground)]">Exact tier definitions, feature gates, and concurrency limits from <code class="mono">server/config.js</code>.</p>
+          </div>
+          <div class="no-print inline-flex rounded-xl bg-[var(--background)] border border-[var(--border)] p-1 self-start">
+            <button type="button" id="billMonthly" class="px-3 py-1 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">Monthly</button>
+            <button type="button" id="billYearly" class="px-3 py-1 rounded-lg text-xs font-semibold text-[var(--foreground)] cursor-pointer">Yearly (2 months free)</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <!-- Free -->
+          <div class="rounded-2xl bg-[var(--background)] border border-[var(--border)] p-5 flex flex-col gap-4">
+            <div>
+              <h3 class="text-lg font-bold">Free</h3>
+              <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Core levels, news sentiment &amp; paper trading sandbox</p>
+              <div class="text-3xl font-bold mt-3">₹0 <span class="text-xs font-normal text-[var(--muted-foreground)]">/ forever</span></div>
+            </div>
+            <ul class="space-y-2 text-xs text-[var(--foreground)] flex-1">
+              <li>✓ Support &amp; Resistance Confluence Engine</li>
+              <li>✓ Financial News Sentiment Analyzer</li>
+              <li>✓ Paper Trading Sandbox (₹1,00,000 wallet)</li>
+              <li>✓ Time-Series Paper PnL Graph &amp; Daily PnL</li>
+              <li>✓ 1 auto config · 3 open paper · 0 live</li>
+            </ul>
+          </div>
+
+          <!-- Pro -->
+          <div class="rounded-2xl bg-[var(--background)] border-2 border-[var(--primary)] p-5 flex flex-col gap-4">
+            <div>
+              <div class="flex items-center justify-between">
+                <h3 class="text-lg font-bold">Pro</h3>
+                <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">Popular</span>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Full analytics suite: Options, ML &amp; Nifty 50 scanner</p>
+              <div class="text-3xl font-bold mt-3"><span id="pricePro">₹999</span> <span class="text-xs font-normal text-[var(--muted-foreground)]" id="cyclePro">/ month</span></div>
+            </div>
+            <ul class="space-y-2 text-xs text-[var(--foreground)] flex-1">
+              <li>✓ Everything in Free</li>
+              <li>✓ Live Option Chain &amp; OI Walls Analyzer</li>
+              <li>✓ Walk-Forward ML Direction &amp; R1 Touch Backtester</li>
+              <li>✓ Nifty 50 Bulk Downloader &amp; Scanner</li>
+              <li>✓ Yahoo Finance &amp; 5paisa Live Data + CSV Uploads</li>
+              <li>✓ 3 auto configs · 10 open paper · 0 live</li>
+            </ul>
+          </div>
+
+          <!-- Auto-Trade -->
+          <div class="rounded-2xl bg-[var(--background)] border border-[var(--success)] p-5 flex flex-col gap-4">
+            <div>
+              <h3 class="text-lg font-bold">Auto-Trade</h3>
+              <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Automated CE/PE execution on your own broker account</p>
+              <div class="text-3xl font-bold mt-3"><span id="priceAuto">₹2,499</span> <span class="text-xs font-normal text-[var(--muted-foreground)]" id="cycleAuto">/ month</span></div>
+            </div>
+            <ul class="space-y-2 text-xs text-[var(--foreground)] flex-1">
+              <li>✓ Everything in Pro</li>
+              <li>✓ Link Your Own 5paisa Credentials (AES-256-GCM)</li>
+              <li>✓ Live Automated CE/PE Execution &amp; Flip Mode</li>
+              <li>✓ SL, Target, Trailing SL, Daily Loss Cap &amp; Kill Switch</li>
+              <li>✓ Separate Paper &amp; Live PnL Graphs</li>
+              <li>✓ 20 auto configs · 25 open paper · 10 live</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Security Design Matrix -->
+      <div class="card-box rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 sm:p-6 space-y-4">
+        <h2 class="text-xl font-bold text-[var(--foreground)]">Security Architecture &amp; Controls</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+          <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-4">
+            <h3 class="font-bold text-[var(--foreground)] mb-1">Password Hashing &amp; Sessions</h3>
+            <p class="text-[var(--muted-foreground)]">Passwords hashed with Node <code class="mono">scrypt</code> + unique salts. Session tokens are SHA-256 hashed in SQLite and sent via <code class="mono">HttpOnly; SameSite=Lax</code> cookies (<code class="mono">Secure</code> in prod).</p>
+          </div>
+          <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-4">
+            <h3 class="font-bold text-[var(--foreground)] mb-1">Brute-Force Lockout &amp; Reset Hygiene</h3>
+            <p class="text-[var(--muted-foreground)]">Locks account with HTTP <code class="mono">423</code> after 10 consecutive failed logins. Reset codes expire in 15 min, are single-use, and are printed to server console or issued by Admin — never returned in public HTTP responses.</p>
+          </div>
+          <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-4">
+            <h3 class="font-bold text-[var(--foreground)] mb-1">AES-256-GCM Broker Vault</h3>
+            <p class="text-[var(--muted-foreground)]">Per-user 5paisa secrets encrypted at rest with authenticated AES-256-GCM. Decrypted strictly in memory and piped over <strong>stdin JSON</strong> to <code class="mono">engine/auto_trader.py</code> — never CLI args, env vars, or logs.</p>
+          </div>
+          <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-4">
+            <h3 class="font-bold text-[var(--foreground)] mb-1">Razorpay HMAC Verification</h3>
+            <p class="text-[var(--muted-foreground)]">Checkout signatures and raw-body webhooks (<code class="mono">payment.captured</code>, <code class="mono">order.paid</code>, <code class="mono">payment.failed</code>) are verified with constant-time HMAC-SHA256 checks and idempotent upgrades.</p>
+          </div>
+          <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-4">
+            <h3 class="font-bold text-[var(--foreground)] mb-1">Strict Per-User Isolation</h3>
+            <p class="text-[var(--muted-foreground)]">All user routes filter strictly by <code class="mono">WHERE user_id = ?</code>. Positions, PnL snapshots, daily PnL, configs, payments, and login activity are completely private per account.</p>
+          </div>
+          <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-4">
+            <h3 class="font-bold text-[var(--foreground)] mb-1">Public Repository Safety</h3>
+            <p class="text-[var(--muted-foreground)]"><code class="mono">.gitignore</code> excludes <code class="mono">.env</code>, <code class="mono">data/marketscope.db</code>, <code class="mono">data/.app_secrets.json</code>, <code class="mono">data/.5paisa_session.json</code>, and cached scrips so live keys never enter Git.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: API & PROJECT LAYOUT ==================== -->
+    <section id="panel-api" class="panel-hidden print-break space-y-6">
+
+      <div class="card-box rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 sm:p-6 space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold text-[var(--foreground)]">REST API Endpoints (43 Routes)</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Verified directly against <code class="mono">server/index.js</code>.</p>
+          </div>
+          <div class="no-print flex flex-wrap gap-2">
+            <input id="apiSearch" type="search" placeholder="Search path or purpose..."
+                   class="px-3 py-1.5 rounded-xl text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] w-48" />
+            <select id="apiMethod" class="px-2.5 py-1.5 rounded-xl text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
+              <option value="ALL">All Methods</option>
+              <option value="GET">GET</option>
+              <option value="POST">POST</option>
+              <option value="DELETE">DELETE</option>
+            </select>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs border-collapse" id="apiTable">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-left text-[var(--muted-foreground)]">
+                <th class="py-2 pr-3 font-semibold">Method</th>
+                <th class="py-2 pr-4 font-semibold">Endpoint</th>
+                <th class="py-2 pr-3 font-semibold">Access</th>
+                <th class="py-2 font-semibold">Purpose</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--border)]" id="apiTbody">
+              <!-- Populated cleanly via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Project Directory Layout -->
+      <div class="card-box rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 sm:p-6 space-y-3">
+        <h2 class="text-lg font-bold text-[var(--foreground)]">Project Directory Layout</h2>
+        <pre class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-4 text-xs overflow-x-auto leading-relaxed"><code>market-decision-tool/
+├── engine/
+│   ├── analyze.py              # Unified JSON CLI entry point
+│   ├── auto_trader.py          # Adaptive CE/PE engine, Regime/ML Meta/Triple-Barrier/Vol Sizing &amp; 5paisa live orders
+│   ├── broker_5paisa.py        # Read-only 5paisa OpenAPI adapter (candles + option chain)
+│   ├── data_loader.py          # Demo, Yahoo Finance, nifty50_cache &amp; CSV loaders
+│   ├── levels.py               # Classic/Camarilla/Fib pivots, swings, EMAs, ATR &amp; confluence zones
+│   ├── ml_backtest.py          # Walk-forward ML direction, R1 touch &amp; out-of-sample backtester
+│   ├── news_sentiment.py       # VADER + TextBlob + domain lexicon (+ optional FinBERT)
+│   ├── nifty50_downloader.py   # Verified 50 Nifty constituents yfinance bulk downloader
+│   ├── options_analyzer.py     # OI walls, PCR, Max Pain, IV skew &amp; ATM straddle implied move
+│   └── requirements.txt        # Python dependencies
+├── server/
+│   ├── index.js                # Express 5 server, 43 API routes, RBAC, webhooks &amp; scheduler
+│   ├── config.js               # Env loader, plans, limits &amp; secret bootstrap
+│   ├── db.js                   # Pure-WASM sql.js database + idempotent migrations
+│   ├── auth.js                 # scrypt hashing, sessions, 10-fail lockout &amp; password reset
+│   ├── security.js             # Rate limiters, CORS &amp; security headers
+│   ├── razorpay.js             # Order creation, HMAC signature &amp; webhook verification
+│   ├── brokerVault.js          # AES-256-GCM per-user 5paisa credential vault
+│   └── tradingService.js       # Auto-trade lifecycle, MTM loop, daily PnL &amp; replay engine
+├── public/
+│   ├── index.html              # Full-screen login gate + 6-tab dashboard UI
+│   ├── styles.css              # Responsive theme &amp; component styling
+│   ├── app.js                  # Inline SVG charts, scanner &amp; analysis API client
+│   ├── platform.js             # Auth, Option Picker, Auto-Trade PnL graph, Billing &amp; Admin UI
+│   └── tooltips.js             # Viewport-aware 1–2 line plain-English hover tooltips
+├── .env.example                # Local configuration template (no secrets)
+├── .gitignore                  # Excludes .env, .venv, node_modules, data/marketscope.db
+├── package.json                # Node dependencies (express, sql.js)
+├── setup_windows.bat / start_windows.bat
+└── setup_mac_linux.sh / start_mac_linux.sh</code></pre>
+      </div>
+    </section>
+
+    <footer class="text-center text-xs text-[var(--muted-foreground)] pb-4 pt-2 border-t border-[var(--border)]">
+      MarketScope — Decision-Support &amp; Automated Options Workbench · Public Repo:
+      <a href="https://github.com/Shaileshkaran/market-decision-tool" target="_blank" rel="noopener noreferrer" class="text-[var(--primary)] hover:underline">Shaileshkaran/market-decision-tool</a>
+      · Research &amp; self-hosted testing only, not financial advice.
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      // Theme toggle (defaults to OS preference, works completely offline)
+      const themeBtn = document.getElementById('themeToggle');
+      function applyTheme(mode) {
+        document.documentElement.setAttribute('data-theme', mode);
+        themeBtn.textContent = mode === 'dark' ? 'Light Mode' : 'Dark Mode';
+      }
+      const savedTheme = (() => { try { return localStorage.getItem('ms_guide_theme'); } catch { return null; } })();
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      applyTheme(savedTheme || (prefersDark ? 'dark' : 'light'));
+      themeBtn.addEventListener('click', () => {
+        const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        applyTheme(next);
+        try { localStorage.setItem('ms_guide_theme', next); } catch {}
+      });
+
+      // Tab switching
+      const tabs = document.querySelectorAll('.tab-btn');
+      const panels = {
+        overview: document.getElementById('panel-overview'),
+        flowcharts: document.getElementById('panel-flowcharts'),
+        readme: document.getElementById('panel-readme'),
+        plans: document.getElementById('panel-plans'),
+        api: document.getElementById('panel-api'),
+      };
+      tabs.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.panel;
+          tabs.forEach((t) => t.setAttribute('aria-selected', String(t === btn)));
+          Object.entries(panels).forEach(([key, el]) => {
+            el.classList.toggle('panel-hidden', key !== target);
+          });
+        });
+      });
+
+      // Print full guide (CSS @media print reveals all sections)
+      document.getElementById('printBtn').addEventListener('click', () => window.print());
+
+      // Copy code buttons
+      document.querySelectorAll('.copy-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const pre = document.getElementById(btn.dataset.copy);
+          if (!pre) return;
+          try {
+            await navigator.clipboard.writeText(pre.innerText);
+            const old = btn.textContent;
+            btn.textContent = 'Copied!';
+            setTimeout(() => { btn.textContent = old; }, 1400);
+          } catch {
+            btn.textContent = 'Select manually';
+            setTimeout(() => { btn.textContent = 'Copy'; }, 1400);
+          }
+        });
+      });
+
+      // Feature filtering
+      let activeCat = 'all';
+      const featureSearch = document.getElementById('featureSearch');
+      const featureCards = document.querySelectorAll('.feature-card');
+      const filterChips = document.querySelectorAll('#featureFilters .filter-chip');
+
+      function applyFeatureFilter() {
+        const q = (featureSearch.value || '').trim().toLowerCase();
+        featureCards.forEach((card) => {
+          const matchCat = activeCat === 'all' || card.dataset.cat === activeCat;
+          const matchQ = !q || card.innerText.toLowerCase().includes(q);
+          card.style.display = matchCat && matchQ ? '' : 'none';
+        });
+      }
+      filterChips.forEach((chip) => {
+        chip.addEventListener('click', () => {
+          activeCat = chip.dataset.cat;
+          filterChips.forEach((c) => c.setAttribute('aria-pressed', String(c === chip)));
+          applyFeatureFilter();
+        });
+      });
+      featureSearch.addEventListener('input', applyFeatureFilter);
+
+      // Monthly / Yearly toggle
+      const billMonthly = document.getElementById('billMonthly');
+      const billYearly = document.getElementById('billYearly');
+      function setBilling(yearly) {
+        billMonthly.className = yearly
+          ? 'px-3 py-1 rounded-lg text-xs font-semibold text-[var(--foreground)] cursor-pointer'
+          : 'px-3 py-1 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer';
+        billYearly.className = yearly
+          ? 'px-3 py-1 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer'
+          : 'px-3 py-1 rounded-lg text-xs font-semibold text-[var(--foreground)] cursor-pointer';
+        document.getElementById('pricePro').textContent = yearly ? '₹9,990' : '₹999';
+        document.getElementById('cyclePro').textContent = yearly ? '/ year' : '/ month';
+        document.getElementById('priceAuto').textContent = yearly ? '₹24,990' : '₹2,499';
+        document.getElementById('cycleAuto').textContent = yearly ? '/ year' : '/ month';
+      }
+      billMonthly.addEventListener('click', () => setBilling(false));
+      billYearly.addEventListener('click', () => setBilling(true));
+
+      // API Endpoints data (exact 43 routes from server/index.js)
+      const API_ROUTES = [
+        ['GET', '/api/health', 'Public', 'Server health & runtime readiness'],
+        ['GET', '/api/plans', 'Public', 'Subscription plans, prices, features & limits'],
+        ['GET', '/api/template/ohlcv', 'Public', 'Download starter OHLCV CSV template'],
+        ['GET', '/api/template/options', 'Public', 'Download starter Option Chain CSV template'],
+        ['POST', '/api/webhooks/razorpay', 'HMAC', 'Razorpay webhook (captured / order.paid / failed)'],
+        ['POST', '/api/auth/register', 'Public', 'Register new user account'],
+        ['POST', '/api/auth/login', 'Public', 'Sign in (username or email; locks after 10 fails)'],
+        ['POST', '/api/auth/forgot-password', 'Public', 'Issue 15-min reset code (console / Admin only)'],
+        ['POST', '/api/auth/reset-password', 'Public', 'Set new password with valid one-time reset code'],
+        ['POST', '/api/auth/logout', 'Auth', 'Revoke current session & clear cookie'],
+        ['GET', '/api/auth/me', 'Session', 'Current user profile, plan, limits & features'],
+        ['POST', '/api/auth/change-password', 'Auth', 'Change password while signed in'],
+        ['GET', '/api/auth/activity', 'Auth', 'Current user login/audit history'],
+        ['GET', '/api/presets', 'Auth', 'Preset ticker symbols list'],
+        ['GET', '/api/subscriptions/payments', 'Auth', 'Current user billing & invoice history'],
+        ['POST', '/api/subscriptions/create-order', 'Auth', 'Create Razorpay (or Sandbox) checkout order'],
+        ['POST', '/api/subscriptions/verify', 'Auth', 'Verify HMAC signature & activate plan'],
+        ['GET', '/api/broker/status', 'Auth', 'Masked 5paisa vault linkage status'],
+        ['POST', '/api/broker/credentials', 'Auto-Trade', 'Store AES-256-GCM encrypted 5paisa creds'],
+        ['POST', '/api/broker/test', 'Auto-Trade', 'Verify broker credentials (boolean only)'],
+        ['DELETE', '/api/broker/credentials', 'Auth', 'Remove stored broker credentials'],
+        ['GET', '/api/auto/state', 'Auth', 'User configs, positions, PnL series & events'],
+        ['GET', '/api/auto/contracts', 'Auth', 'Option Picker expiries, strikes & live/BS quotes'],
+        ['POST', '/api/auto/config', 'Auth', 'Save strategy mode, Regime/ML Meta/Triple-Barrier/Vol-Sizing & risk rules'],
+        ['POST', '/api/auto/toggle', 'Auth', 'Start/pause automated scheduler for config'],
+        ['POST', '/api/auto/evaluate', 'Auth', 'Evaluate BUY_CE / BUY_PE / HOLD signal'],
+        ['POST', '/api/auto/open', 'Auth', 'Open CE/PE position (picker or offset)'],
+        ['POST', '/api/auto/close', 'Auth', 'Close single position or all open positions'],
+        ['POST', '/api/auto/tick', 'Auth', 'Mark-to-market tick + adaptive exit checks'],
+        ['POST', '/api/auto/paper/replay', 'Auth', 'Run 1-day simulated intraday paper replay'],
+        ['POST', '/api/auto/paper/reset', 'Auth', 'Reset user paper wallet & paper history'],
+        ['GET', '/api/auto/daily-pnl', 'Auth', 'Strictly isolated per-user Daily PnL & trades'],
+        ['POST', '/api/auto/kill', 'Auth', 'Kill switch: pause automation & close all'],
+        ['GET', '/api/admin/overview', 'Admin', 'Live sessions, users, locked accounts & stats'],
+        ['POST', '/api/admin/subscriptions/grant', 'Admin', 'Manually grant/extend user plan'],
+        ['POST', '/api/admin/users/:id/unlock', 'Admin', 'Unlock account locked after 10 failed logins'],
+        ['POST', '/api/admin/users/:id/reset-code', 'Admin', 'Generate 15-min password reset code for user'],
+        ['DELETE', '/api/admin/sessions/:id', 'Admin', 'Force sign-out an active user session'],
+        ['GET', '/api/5paisa/status', 'Auth', 'Boolean presence of server .env 5paisa vars'],
+        ['GET', '/api/nifty50/status', 'Pro', 'Cached Nifty 50 breadth summary & stock table'],
+        ['POST', '/api/nifty50/download', 'Pro', 'Run yfinance bulk download for 50 stocks'],
+        ['GET', '/api/news', 'Auth', 'Fetch scored financial news sentiment'],
+        ['POST', '/api/analyze', 'Auth', 'Full technical + options + news + ML analysis'],
+      ];
+
+      const apiTbody = document.getElementById('apiTbody');
+      const apiSearch = document.getElementById('apiSearch');
+      const apiMethod = document.getElementById('apiMethod');
+
+      function methodBadge(m) {
+        if (m === 'GET') return 'text-[var(--chart-1)] bg-[var(--accent)]';
+        if (m === 'POST') return 'text-[var(--success)] bg-[var(--accent)]';
+        return 'text-[var(--error)] bg-[var(--accent)]';
+      }
+
+      function renderApi() {
+        const q = (apiSearch.value || '').trim().toLowerCase();
+        const m = apiMethod.value;
+        const rows = API_ROUTES.filter(([method, path, access, desc]) => {
+          if (m !== 'ALL' && method !== m) return false;
+          if (!q) return true;
+          return `${method} ${path} ${access} ${desc}`.toLowerCase().includes(q);
+        });
+        apiTbody.innerHTML = rows.map(([method, path, access, desc]) => `
+          <tr class="hover:bg-[var(--accent)] transition">
+            <td class="py-2 pr-3"><span class="px-2 py-0.5 rounded font-semibold mono ${methodBadge(method)}">${method}</span></td>
+            <td class="py-2 pr-4 mono text-[var(--foreground)] whitespace-nowrap">${path}</td>
+            <td class="py-2 pr-3 whitespace-nowrap text-[var(--muted-foreground)]">${access}</td>
+            <td class="py-2 text-[var(--foreground)]">${desc}</td>
+          </tr>
+        `).join('');
+      }
+      apiSearch.addEventListener('input', renderApi);
+      apiMethod.addEventListener('change', renderApi);
+      renderApi();
+
+      // Update count header dynamically if route list changes
+      document.querySelector('#panel-api h2').textContent = `REST API Endpoints (${API_ROUTES.length} Routes)`;
+      document.querySelector('header .grid > div:nth-child(5) .text-lg').textContent = `${API_ROUTES.length} Routes`;
+    })();
+  </script>
+</body>
+</html>
