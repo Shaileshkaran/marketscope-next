@@ -52,6 +52,14 @@ A local desktop decision-support workbench for **stocks, Nifty 50, Bank Nifty, a
 - **ML & Backtest** — Directional probability gauge, R1 touch probability, out-of-sample equity curve, model comparison table, feature importance bars, and trade log
 - **News & Nifty 50** — Sentiment polarity meter, scored headlines table, Nifty 50 breadth KPIs, bulk downloader, search/sector filter, and clickable 50-stock scanner
 
+## Trading Controls & Post-Trade Review
+
+- Optional pre-trade guardrails cap same-day loss streaks, aggregate open-plus-new position risk, and equity drawdown; each is disabled at `0` until configured.
+- The server uses the NSE holiday calendar for session-hours checks and adjusts calculated option expiries to the prior trading day when required.
+- 5paisa fills are checked against the broker order book when available. Unconfirmed live fills and incomplete spread rollbacks appear as persistent reconciliation alerts in the dashboard.
+- The dashboard's trade review reports realized R-multiples, expectancy, SQN, drawdown, and coaching cues. Its Monte Carlo panel bootstraps the user's closed-trade R-multiples; it is a scenario simulation, not a forecast.
+- Manual single-position submissions accept an `Idempotency-Key` header so a retry can return the original result instead of placing a duplicate order.
+
 ---
 
 ## Desktop Installation
@@ -205,6 +213,10 @@ If `transformers`/`torch` are not installed, `--finbert` automatically falls bac
 | `POST /api/nifty50/download` | Run `yfinance` bulk download for all 50 stocks (`{ period, interval }`) |
 | `GET /api/news?symbol=...` | Refresh news sentiment for a ticker (add `&finbert=1` optionally) |
 | `POST /api/analyze` | Full technical + options + news + ML walk-forward analysis |
+| `GET /api/auto/review?mode=paper&days=0` | Closed-trade expectancy, risk statistics, breakdowns, and coaching |
+| `POST /api/auto/montecarlo` | Bootstrap equity paths from closed-trade R-multiples |
+| `POST /api/auto/reconciliation/:id/resolve` | Mark a broker reconciliation alert as manually verified |
+| `POST /api/auto/open` | Open a position; supports `Idempotency-Key` for safe request retries |
 
 ---
 
@@ -222,6 +234,9 @@ MarketScope-Next/
 │   ├── nifty50_downloader.py  # All 50 Nifty constituents yfinance bulk downloader
 │   ├── ml_backtest.py         # Walk-forward ML direction, R1 touch, backtester
 │   ├── walk_forward.py        # Shared purged chronological fold generator
+│   ├── nse_calendar.py        # NSE holidays and trading-day expiry adjustment
+│   ├── nse_holidays.json      # Official NSE trading holiday calendar
+│   ├── trade_review.py        # Trade review metrics and Monte Carlo simulator
 │   ├── auto_trader.py         # Stdin/stdout CLI and backwards-compatible exports
 │   ├── trading_pricing.py     # Option pricing, expiry, and contract metadata
 │   ├── trading_market_data.py # Market snapshots and 5paisa market-data helpers

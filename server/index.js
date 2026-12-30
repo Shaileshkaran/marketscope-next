@@ -7,6 +7,7 @@ const { spawn } = require('child_process');
 
 const { CONFIG, getPublicPlans, getPlan } = require('./config');
 const db = require('./db');
+const nseCalendar = require('./nseCalendar');
 const { pythonGate, analyzeCache, newsCache } = require('./concurrency');
 const {
   hashPassword,
@@ -311,6 +312,7 @@ app.get('/api/health', (_req, res) => {
     hostMode: CONFIG.isProduction ? 'production' : 'desktop',
     betaInviteOnly: CONFIG.betaInviteOnly,
     defaultDataSource: defaultSource,
+    nseCalendar: nseCalendar.getCalendarStatus(),
     webApp: { installed: isWebAppInstalled(), url: '/' },
     sharedFivePaisa: { active: shared.active, verified: shared.verified },
     wsFeed: (() => {
@@ -961,7 +963,8 @@ app.post('/api/auto/config', requireAuth, tradeLimiter, (req, res) => {
            use_triple_barrier = ?, tb_horizon_bars = ?, use_vol_sizing = ?, risk_per_trade_pct = ?,
            use_self_learning = ?, auto_retrain_hours = ?, auto_apply_learning = ?, use_dual_profile_routing = ?,
            spread_wing_width_pts = ?, spread_short_delta = ?, spread_profit_target_pct = ?, spread_sl_credit_mult = ?,
-           max_open_positions = ?, max_daily_loss = ?, cooldown_minutes = ?,
+           max_open_positions = ?, max_daily_loss = ?, max_daily_profit = ?,
+           max_consecutive_losses = ?, max_portfolio_heat_pct = ?, max_drawdown_pct = ?, cooldown_minutes = ?,
            data_source = ?, execution_broker = ?, updated_at = ?
        WHERE id = ? AND user_id = ?`,
       [
@@ -976,7 +979,8 @@ app.post('/api/auto/config', requireAuth, tradeLimiter, (req, res) => {
         clean.use_triple_barrier, clean.tb_horizon_bars, clean.use_vol_sizing, clean.risk_per_trade_pct,
         clean.use_self_learning, clean.auto_retrain_hours, clean.auto_apply_learning, clean.use_dual_profile_routing,
         clean.spread_wing_width_pts, clean.spread_short_delta, clean.spread_profit_target_pct, clean.spread_sl_credit_mult,
-        clean.max_open_positions, clean.max_daily_loss, clean.cooldown_minutes,
+        clean.max_open_positions, clean.max_daily_loss, clean.max_daily_profit,
+        clean.max_consecutive_losses, clean.max_portfolio_heat_pct, clean.max_drawdown_pct, clean.cooldown_minutes,
         clean.data_source, clean.execution_broker, now,
         existing.id, req.user.id,
       ]
@@ -1135,8 +1139,26 @@ app.post('/api/auto/learning/rollback', requireAuth, tradeLimiter, (req, res) =>
 });
 
 app.post('/api/auto/open', requireAuth, tradeLimiter, async (req, res) => {
+  let idempotencyKey = '';
   try {
     const mode = req.body?.mode === 'live' ? 'live' : 'paper';
+    const rawIdempotencyKey = req.headers['idempotency-key'] || req.body?.idempotencyKey || '';
+    const idempotency = trading.claimOrderIdempotency(req.user.id, {
+      key: rawIdempotencyKey,
+      mode,
+      action: 'open',
+    });
+    if (idempotency.duplicate) {
+      if (idempotency.status === 'COMPLETED' && idempotency.response) {
+        return res.json({ ...idempotency.response, deduplicated: true });
+      }
+      return res.status(409).json({
+        ok: false,
+        error: 'An identical order request is already in progress.',
+        code: 'DUPLICATE_IN_FLIGHT',
+      });
+    }
+    idempotencyKey = idempotency.key;
     const forceOptionType = ['CE', 'PE'].includes(String(req.body?.optionType || '').toUpperCase())
       ? String(req.body.optionType).toUpperCase()
       : null;
@@ -1177,12 +1199,15 @@ app.post('/api/auto/open', requireAuth, tradeLimiter, async (req, res) => {
     }
 
     const pnlScope = String(req.body?.pnlScope || 'today').toLowerCase() === 'all' ? 'all' : 'today';
-    res.json({
+    const response = {
       ok: true,
       position,
       state: trading.getDashboardState(req.user.id, mode, { pnlScope }),
-    });
+    };
+    trading.completeOrderIdempotency(idempotencyKey, response);
+    res.json(response);
   } catch (err) {
+    trading.releaseOrderIdempotency(idempotencyKey);
     res.status(err.statusCode || 400).json({ ok: false, error: err.message });
   }
 });
@@ -1384,6 +1409,49 @@ app.get('/api/auto/daily-pnl', requireAuth, (req, res) => {
     mode,
     days: trading.getDailyPnlBreakdown(req.user.id, mode),
   });
+});
+
+app.post('/api/auto/reconciliation/:id/resolve', requireAuth, tradeLimiter, (req, res) => {
+  const alertId = String(req.params.id || '').trim();
+  const note = String(req.body?.note || 'Verified with broker').slice(0, 240);
+  const resolved = trading.resolveReconciliationAlert(req.user.id, alertId, note);
+  if (!resolved) return res.status(404).json({ ok: false, error: 'Reconciliation alert not found.' });
+  trading.logTradeEvent(req.user.id, {
+    configId: resolved.configId || null,
+    mode: resolved.mode,
+    eventType: 'SIGNAL',
+    message: `Resolved reconciliation alert ${resolved.id}: ${note}`,
+  });
+  res.json({ ok: true, alert: resolved });
+});
+
+app.get('/api/auto/review', requireAuth, async (req, res) => {
+  try {
+    const requestedMode = req.query?.mode === 'live' ? 'live' : 'paper';
+    const mode = requestedMode === 'live' && !req.entitlements.canLiveTrade ? 'paper' : requestedMode;
+    const days = Math.max(0, Math.min(365, Number.parseInt(req.query?.days || '0', 10) || 0));
+    const review = await trading.getTradeReview(PYTHON_BIN, req.user.id, { mode, days });
+    res.json({ ...review, mode, days });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/auto/montecarlo', requireAuth, tradeLimiter, async (req, res) => {
+  try {
+    const requestedMode = req.body?.mode === 'live' ? 'live' : 'paper';
+    const mode = requestedMode === 'live' && !req.entitlements.canLiveTrade ? 'paper' : requestedMode;
+    const result = await trading.runTradeMonteCarlo(PYTHON_BIN, req.user.id, {
+      mode,
+      riskPct: Number(req.body?.riskPct ?? 1),
+      nTrades: Number(req.body?.nTrades ?? 50),
+      nSims: Number(req.body?.nSims ?? 3000),
+      ruinDdPct: Number(req.body?.ruinDdPct ?? 30),
+    });
+    res.json({ ...result, mode });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
 });
 
 app.post('/api/auto/kill', requireAuth, tradeLimiter, async (req, res) => {

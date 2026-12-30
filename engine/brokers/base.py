@@ -42,6 +42,7 @@ class OrderRequest:
     is_intraday: bool = True
     order_type: str = "LIMIT"  # "LIMIT" (MPP-safe default) | "MARKET"
     limit_buffer_pct: float = 2.0
+    client_order_id: str = ""
     tag: str = "MKTSCOPE"
 
 
@@ -54,6 +55,9 @@ class OrderResult:
     scrip_code: Optional[Any] = None
     side: str = "BUY"
     fill_price: float = 0.0
+    signal_price: float = 0.0
+    slippage_rs: float = 0.0
+    fill_source: str = "estimated"
     quantity: int = 0
     lots: int = 0
     fees: float = 0.0
@@ -72,6 +76,9 @@ class OrderResult:
             "scrip_code": self.scrip_code,
             "side": self.side,
             "fill_price": round(float(self.fill_price), 2),
+            "signal_price": round(float(self.signal_price), 2),
+            "slippage_rs": round(float(self.slippage_rs), 2),
+            "fill_source": self.fill_source,
             "quantity": int(self.quantity),
             "lots": int(self.lots),
             "fees": round(float(self.fees), 2),

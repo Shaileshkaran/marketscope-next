@@ -3,6 +3,7 @@ const { spawn } = require('child_process');
 const db = require('./db');
 const { CONFIG } = require('./config');
 const { generateId, sanitizeSymbol } = require('./security');
+const nseCalendar = require('./nseCalendar');
 const {
   getDecryptedBrokerCredentials,
   getUserExecutionBroker,
@@ -195,9 +196,7 @@ function isAfterEodLearningIst(nowMs = Date.now(), hhmm = '15:45') {
 }
 
 function isInsideMarketHoursIst(nowMs = Date.now()) {
-  const nowIst = new Date(nowMs + 5.5 * 60 * 60 * 1000);
-  const curTotalMin = nowIst.getUTCHours() * 60 + nowIst.getUTCMinutes();
-  return curTotalMin >= (9 * 60 + 15) && curTotalMin <= (15 * 60 + 30);
+  return nseCalendar.isNseMarketOpen(nowMs);
 }
 
 function resolveDualProfileForContext(cfg, ctxObj = null) {
@@ -362,6 +361,9 @@ function sanitizeConfigInput(raw = {}, existing = null) {
     max_open_positions: clampInt(raw.max_open_positions ?? raw.maxOpenPositions ?? existing?.max_open_positions, 1, 20, 2),
     max_daily_loss: clampNum(raw.max_daily_loss ?? raw.maxDailyLoss ?? existing?.max_daily_loss, 500, 10000000, 10000),
     max_daily_profit: clampNum(raw.max_daily_profit ?? raw.maxDailyProfit ?? existing?.max_daily_profit, 0, 10000000, 0),
+    max_consecutive_losses: clampInt(raw.max_consecutive_losses ?? raw.maxConsecutiveLosses ?? existing?.max_consecutive_losses, 0, 20, 0),
+    max_portfolio_heat_pct: clampNum(raw.max_portfolio_heat_pct ?? raw.maxPortfolioHeatPct ?? existing?.max_portfolio_heat_pct, 0, 100, 0),
+    max_drawdown_pct: clampNum(raw.max_drawdown_pct ?? raw.maxDrawdownPct ?? existing?.max_drawdown_pct, 0, 100, 0),
     cooldown_minutes: clampInt(raw.cooldown_minutes ?? raw.cooldownMinutes ?? existing?.cooldown_minutes, 0, 240, 15),
     selected_strike: (() => {
       const val = raw.selected_strike !== undefined ? raw.selected_strike : (raw.selectedStrike !== undefined ? raw.selectedStrike : existing?.selected_strike);
@@ -469,6 +471,9 @@ function formatConfig(c) {
     maxOpenPositions: Number(c.max_open_positions),
     maxDailyLoss: Number(c.max_daily_loss),
     maxDailyProfit: Number(c.max_daily_profit ?? 0),
+    maxConsecutiveLosses: Number(c.max_consecutive_losses ?? 0),
+    maxPortfolioHeatPct: Number(c.max_portfolio_heat_pct ?? 0),
+    maxDrawdownPct: Number(c.max_drawdown_pct ?? 0),
     cooldownMinutes: Number(c.cooldown_minutes),
     dataSource: c.data_source,
     executionBroker: c.execution_broker || null,
@@ -866,6 +871,171 @@ function round2(n) {
   return Math.round(Number(n || 0) * 100) / 100;
 }
 
+const TRADE_REVIEW_SCRIPT = path.join(CONFIG.rootDir, 'engine', 'trade_review.py');
+
+function runTradeReviewPython(pythonBin, payload, timeoutMs = 15000) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(pythonBin || 'python3', [TRADE_REVIEW_SCRIPT], {
+      cwd: CONFIG.rootDir,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    const timer = setTimeout(() => {
+      child.kill();
+      reject(new Error('Trade review engine timed out.'));
+    }, timeoutMs);
+    child.stdout.on('data', (chunk) => { stdout += chunk.toString('utf8'); });
+    child.stderr.on('data', (chunk) => { stderr += chunk.toString('utf8'); });
+    child.on('error', (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      if (code !== 0) {
+        reject(new Error(stderr.trim() || `trade_review.py exited with code ${code}`));
+        return;
+      }
+      try {
+        resolve(JSON.parse(stdout));
+      } catch (err) {
+        reject(new Error(`Invalid trade_review output: ${err.message}`));
+      }
+    });
+    child.stdin.end(JSON.stringify(payload || {}));
+  });
+}
+
+function recordReconciliationAlert(userId, { configId = null, mode = 'live', spreadGroupId = null, severity = 'CRITICAL', summary, detail = null } = {}) {
+  const id = generateId('rec');
+  const now = new Date().toISOString();
+  db.run(
+    `INSERT INTO reconciliation_alerts (id, user_id, config_id, mode, spread_group_id, severity, summary, detail_json, status, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'OPEN', ?)`,
+    [id, userId, configId, mode === 'live' ? 'live' : 'paper', spreadGroupId, severity, String(summary || 'Manual reconciliation required').slice(0, 500), detail ? JSON.stringify(detail) : null, now]
+  );
+  return db.get('SELECT * FROM reconciliation_alerts WHERE id = ?', [id]);
+}
+
+function listReconciliationAlerts(userId, mode = null, { includeResolved = false } = {}) {
+  const whereStatus = includeResolved ? '' : " AND status = 'OPEN'";
+  const rows = mode
+    ? db.all(
+      `SELECT * FROM reconciliation_alerts WHERE user_id = ? AND mode = ?${whereStatus} ORDER BY created_at DESC LIMIT 30`,
+      [userId, mode === 'live' ? 'live' : 'paper']
+    )
+    : db.all(
+      `SELECT * FROM reconciliation_alerts WHERE user_id = ?${whereStatus} ORDER BY created_at DESC LIMIT 30`,
+      [userId]
+    );
+  return rows.map((row) => {
+    let detail = null;
+    if (row.detail_json) {
+      try { detail = JSON.parse(row.detail_json); } catch { detail = null; }
+    }
+    return {
+      id: row.id,
+      configId: row.config_id,
+      mode: row.mode,
+      spreadGroupId: row.spread_group_id,
+      severity: row.severity,
+      summary: row.summary,
+      detail,
+      status: row.status,
+      createdAt: row.created_at,
+      resolvedAt: row.resolved_at,
+      resolvedNote: row.resolved_note,
+    };
+  });
+}
+
+function resolveReconciliationAlert(userId, alertId, note = 'Resolved by user') {
+  const row = db.get('SELECT * FROM reconciliation_alerts WHERE id = ? AND user_id = ?', [alertId, userId]);
+  if (!row) return null;
+  db.run(
+    'UPDATE reconciliation_alerts SET status = ?, resolved_at = ?, resolved_note = ? WHERE id = ? AND user_id = ?',
+    ['RESOLVED', new Date().toISOString(), String(note || 'Resolved').slice(0, 240), alertId, userId]
+  );
+  return listReconciliationAlerts(userId, row.mode, { includeResolved: true }).find((alert) => alert.id === alertId) || null;
+}
+
+function claimOrderIdempotency(userId, { key, mode = 'paper', action = 'open', ttlSec = 120 } = {}) {
+  const cleanKey = String(key || '').trim().slice(0, 120);
+  if (!cleanKey) return { claimed: false, key: '' };
+  const scopedKey = `${userId}:${mode}:${action}:${cleanKey}`;
+  const nowMs = Date.now();
+  const existing = db.get('SELECT * FROM order_idempotency WHERE idempotency_key = ?', [scopedKey]);
+  if (existing && Date.parse(existing.expires_at) > nowMs) {
+    if (existing.status === 'COMPLETED' && existing.response_json) {
+      try {
+        return { duplicate: true, status: 'COMPLETED', key: scopedKey, response: JSON.parse(existing.response_json) };
+      } catch {
+        return { duplicate: true, status: 'COMPLETED', key: scopedKey, response: null };
+      }
+    }
+    return { duplicate: true, status: 'IN_PROGRESS', key: scopedKey, response: null };
+  }
+  const now = new Date(nowMs).toISOString();
+  const expiresAt = new Date(nowMs + Math.max(15, ttlSec) * 1000).toISOString();
+  db.run(
+    `INSERT OR REPLACE INTO order_idempotency (idempotency_key, user_id, mode, action, status, response_json, created_at, expires_at)
+     VALUES (?, ?, ?, ?, 'IN_PROGRESS', NULL, ?, ?)`,
+    [scopedKey, userId, mode, action, now, expiresAt]
+  );
+  return { claimed: true, duplicate: false, key: scopedKey };
+}
+
+function completeOrderIdempotency(scopedKey, responseObj) {
+  if (!scopedKey) return;
+  db.run('UPDATE order_idempotency SET status = ?, response_json = ? WHERE idempotency_key = ?', [
+    'COMPLETED',
+    JSON.stringify(responseObj || null),
+    scopedKey,
+  ]);
+}
+
+function releaseOrderIdempotency(scopedKey) {
+  if (scopedKey) db.run('DELETE FROM order_idempotency WHERE idempotency_key = ?', [scopedKey]);
+}
+
+async function getTradeReview(pythonBin, userId, { mode = 'paper', days = 0 } = {}) {
+  const cleanMode = mode === 'live' ? 'live' : 'paper';
+  const rows = db.all(
+    `SELECT id, symbol, option_type, spread_group_id, spread_type, entry_price, stop_loss_price, quantity, max_loss_cap,
+            realized_pnl, fees, mfe_pct, mae_pct, exit_event, exit_reason, entry_context_json, opened_at, closed_at
+     FROM positions
+     WHERE user_id = ? AND mode = ? AND status = 'CLOSED'
+     ORDER BY COALESCE(closed_at, opened_at) ASC`,
+    [userId, cleanMode]
+  );
+  const cutoffMs = days > 0 ? Date.now() - days * 86400000 : 0;
+  const filtered = cutoffMs > 0
+    ? rows.filter((row) => Date.parse(row.closed_at || row.opened_at || 0) >= cutoffMs)
+    : rows;
+  const pnl = computePnlSummary(userId, cleanMode);
+  return runTradeReviewPython(pythonBin, {
+    action: 'review',
+    trades: filtered,
+    start_equity: pnl.initialCapital || CONFIG.paperInitialCapital,
+  });
+}
+
+async function runTradeMonteCarlo(pythonBin, userId, { mode = 'paper', riskPct = 1, nTrades = 50, nSims = 3000, ruinDdPct = 30 } = {}) {
+  const cleanMode = mode === 'live' ? 'live' : 'paper';
+  const review = await getTradeReview(pythonBin, userId, { mode: cleanMode });
+  const pnl = computePnlSummary(userId, cleanMode);
+  return runTradeReviewPython(pythonBin, {
+    action: 'montecarlo',
+    r_multiples: review.r_multiples || [],
+    risk_pct: Number(riskPct || 1),
+    n_trades: Number(nTrades || 50),
+    n_sims: Number(nSims || 3000),
+    start_equity: pnl.equity > 1000 ? pnl.equity : CONFIG.paperInitialCapital,
+    ruin_dd_pct: Number(ruinDdPct || 30),
+  });
+}
+
 function getDashboardState(userId, mode = 'paper', { pnlScope = 'today' } = {}) {
   const cleanMode = mode === 'live' ? 'live' : 'paper';
   const cleanScope = pnlScope === 'all' ? 'all' : 'today';
@@ -989,6 +1159,7 @@ function getDashboardState(userId, mode = 'paper', { pnlScope = 'today' } = {}) 
     closedPositions,
     pnlSeries,
     events,
+    reconciliationAlerts: listReconciliationAlerts(userId, cleanMode),
     watcher,
   };
 }
@@ -1620,6 +1791,126 @@ function getRiskBudgetBlockReason(evalRes, cfg = {}) {
   return null;
 }
 
+function getConsecutiveLossStreak(userId, mode, configId = null) {
+  const rows = configId
+    ? db.all(
+      `SELECT id, spread_group_id, realized_pnl, closed_at, opened_at
+       FROM positions WHERE user_id = ? AND mode = ? AND config_id = ? AND status = 'CLOSED'
+       ORDER BY COALESCE(closed_at, opened_at) DESC`,
+      [userId, mode, configId]
+    )
+    : db.all(
+      `SELECT id, spread_group_id, realized_pnl, closed_at, opened_at
+       FROM positions WHERE user_id = ? AND mode = ? AND status = 'CLOSED'
+       ORDER BY COALESCE(closed_at, opened_at) DESC`,
+      [userId, mode]
+    );
+  const today = getIstDateKey();
+  const groups = new Map();
+  for (const row of rows) {
+    const ts = row.closed_at || row.opened_at;
+    if (!ts || getIstDateKey(ts) !== today) continue;
+    const key = row.spread_group_id || row.id;
+    const group = groups.get(key);
+    if (group) {
+      group.pnl += Number(row.realized_pnl || 0);
+      if (ts > group.ts) group.ts = ts;
+    } else {
+      groups.set(key, { pnl: Number(row.realized_pnl || 0), ts });
+    }
+  }
+  const recent = [...groups.values()].sort((a, b) => b.ts.localeCompare(a.ts));
+  let streak = 0;
+  for (const trade of recent) {
+    if (trade.pnl < 0) streak += 1;
+    else break;
+  }
+  return streak;
+}
+
+function getOpenPortfolioHeatRs(userId, mode, configId = null) {
+  const rows = configId
+    ? db.all(
+      `SELECT id, spread_group_id, entry_price, stop_loss_price, quantity, max_loss_cap
+       FROM positions WHERE user_id = ? AND mode = ? AND config_id = ? AND status = 'OPEN'`,
+      [userId, mode, configId]
+    )
+    : db.all(
+      `SELECT id, spread_group_id, entry_price, stop_loss_price, quantity, max_loss_cap
+       FROM positions WHERE user_id = ? AND mode = ? AND status = 'OPEN'`,
+      [userId, mode]
+    );
+  let heat = 0;
+  const countedSpreads = new Set();
+  for (const row of rows) {
+    if (row.spread_group_id) {
+      if (!countedSpreads.has(row.spread_group_id)) {
+        heat += Math.max(0, Number(row.max_loss_cap || 0));
+        countedSpreads.add(row.spread_group_id);
+      }
+      continue;
+    }
+    const entry = Math.max(0, Number(row.entry_price || 0));
+    const stop = Number(row.stop_loss_price);
+    const quantity = Math.max(0, Number(row.quantity || 0));
+    heat += Number.isFinite(stop) && stop > 0 && stop < entry
+      ? (entry - stop) * quantity
+      : entry * quantity;
+  }
+  return round2(heat);
+}
+
+function getCurrentDrawdownPct(userId, mode, currentEquity, startingEquity) {
+  const equity = Number(currentEquity || 0);
+  const row = db.get(
+    'SELECT MAX(equity) AS peak_equity FROM pnl_snapshots WHERE user_id = ? AND mode = ?',
+    [userId, mode]
+  );
+  const peak = Math.max(Number(row?.peak_equity || 0), equity, Number(startingEquity || 0));
+  return peak <= 0 || equity >= peak ? 0 : round2((peak - equity) / peak * 100);
+}
+
+function evaluatePreTradeRiskGate({ userId, cfg, mode, scopeConfigId = null, candidateRiskRs = 0, equity = 100000 }) {
+  const safeEquity = Math.max(1000, Number(equity || 100000));
+  const candidateRisk = Math.max(0, Number(candidateRiskRs || 0));
+  const checks = [];
+  const blocking = [];
+  const maxStreak = Math.max(0, Number(cfg?.max_consecutive_losses || 0));
+  const maxHeatPct = Math.max(0, Number(cfg?.max_portfolio_heat_pct || 0));
+  const maxDrawdownPct = Math.max(0, Number(cfg?.max_drawdown_pct || 0));
+
+  if (maxStreak > 0) {
+    const streak = getConsecutiveLossStreak(userId, mode, scopeConfigId);
+    const ok = streak < maxStreak;
+    const detail = `${streak} consecutive loss(es) today (limit ${maxStreak})`;
+    checks.push({ check: 'loss_streak', ok, detail });
+    if (!ok) blocking.push(`Loss-streak breaker: ${detail}`);
+  }
+  if (maxHeatPct > 0) {
+    const openHeat = getOpenPortfolioHeatRs(userId, mode, scopeConfigId);
+    const combinedHeat = openHeat + candidateRisk;
+    const heatPct = combinedHeat / safeEquity * 100;
+    const ok = heatPct <= maxHeatPct + 1e-6;
+    const detail = `open+new risk ₹${combinedHeat.toFixed(0)} = ${heatPct.toFixed(2)}% of equity (limit ${maxHeatPct.toFixed(1)}%)`;
+    checks.push({ check: 'portfolio_heat', ok, detail });
+    if (!ok) blocking.push(`Portfolio heat cap: ${detail}`);
+  }
+  if (maxDrawdownPct > 0) {
+    const startingEquity = mode === 'paper' ? CONFIG.paperInitialCapital : safeEquity;
+    const drawdown = getCurrentDrawdownPct(userId, mode, safeEquity, startingEquity);
+    const ok = drawdown < maxDrawdownPct;
+    const detail = `equity drawdown ${drawdown.toFixed(2)}% below peak (limit ${maxDrawdownPct.toFixed(1)}%)`;
+    checks.push({ check: 'max_drawdown', ok, detail });
+    if (!ok) blocking.push(`Drawdown circuit breaker: ${detail}`);
+  }
+  return {
+    ok: blocking.length === 0,
+    checks,
+    blocking,
+    summary: blocking.length ? `Risk gate blocked entry: ${blocking.join(' | ')}` : 'Pre-trade risk gate passed.',
+  };
+}
+
 async function openPosition(pythonBin, { userId, configId = null, mode = 'paper', forceOptionType = null, forceStrike = null, forceExpiry = null, forceSymbol = null, overrideSpot = null, liveSpot = null, customReason = null, customTs = null, enforceOptionAnalysis = false }) {
   const cfg = configId
     ? db.get('SELECT * FROM auto_configs WHERE id = ? AND user_id = ?', [configId, userId])
@@ -1771,6 +2062,19 @@ async function openPosition(pythonBin, { userId, configId = null, mode = 'paper'
     : baseCfgTgtPct;
   const effectiveLotSize = Number(contract.lot_size || cfg.lot_size);
   const quantity = effectiveLots * effectiveLotSize;
+  const candidateRiskRs = Math.max(0, Number(contract.ltp || 0) * quantity * (effectiveSlPct / 100));
+  const riskGate = evaluatePreTradeRiskGate({
+    userId,
+    cfg,
+    mode: cleanMode,
+    scopeConfigId,
+    candidateRiskRs,
+    equity: accountEquity,
+  });
+  if (!riskGate.ok) {
+    logTradeEvent(userId, { configId: cfg.id, mode: cleanMode, eventType: 'RISK_BLOCK', message: riskGate.summary });
+    throw new Error(riskGate.summary);
+  }
   const orderRes = await runAutoTrader(pythonBin, {
     action: 'open_order',
     mode: cleanMode,
@@ -1783,6 +2087,7 @@ async function openPosition(pythonBin, { userId, configId = null, mode = 'paper'
     lot_size: effectiveLotSize,
     quantity,
     price: contract.ltp,
+    client_order_id: generateId('ord'),
     broker_credentials: cleanMode === 'live' ? liveOrderCreds : null,
   }, 45000, { env: cleanMode === 'live' ? liveOrderEnv : build5PaisaChildEnv(null, { allowHostEnv: false }) });
 
@@ -1799,12 +2104,29 @@ async function openPosition(pythonBin, { userId, configId = null, mode = 'paper'
   const confirmedFillPrice = Number(orderRes.fill_price);
   const hasConfirmedFill = orderRes.status === 'FILLED' && confirmedFillPrice > 0;
   const fillPrice = hasConfirmedFill ? confirmedFillPrice : Number(contract.ltp);
+  if (cleanMode === 'live' && !hasConfirmedFill) {
+    recordReconciliationAlert(userId, {
+      configId: cfg.id,
+      mode: cleanMode,
+      summary: `Broker fill not confirmed for ${contract.contract_symbol || optionType}; verify order ${orderRes.order_id || 'status'} before managing the position.`,
+      detail: {
+        orderId: orderRes.order_id || null,
+        status: orderRes.status || 'SUBMITTED',
+        signalPrice: Number(orderRes.signal_price || contract.ltp),
+        contract: contract.contract_symbol || null,
+      },
+    });
+  }
   const fees = Number(orderRes.fees || 0);
   const slPrice = round2(Math.max(0.5, fillPrice * (1 - effectiveSlPct / 100)));
   const tgtPrice = round2(fillPrice * (1 + effectiveTgtPct / 100));
   const now = customTs || new Date().toISOString();
   const posId = generateId('pos');
   const reasonParts = [];
+  if (orderRes.fill_source === 'order_book') {
+    const slippage = Number(orderRes.slippage_rs || 0);
+    reasonParts.push(`Fill reconciled (${slippage >= 0 ? '+' : ''}₹${slippage.toFixed(2)} slip vs ₹${Number(orderRes.signal_price || contract.ltp).toFixed(2)})`);
+  }
   if (customReason) reasonParts.push(customReason);
   else if (forceOptionType) reasonParts.push(`Manual ${forceOptionType} entry at spot ${evalRes.spot} (${evalRes.reason})`);
   else reasonParts.push(evalRes.reason);
@@ -2108,6 +2430,21 @@ async function openSpreadPosition(pythonBin, { userId, configId = null, mode = '
     throw new Error(msg);
   }
 
+  const spreadPnl = computePnlSummary(userId, cleanMode);
+  const spreadEquity = spreadPnl.equity > 1000 ? spreadPnl.equity : CONFIG.paperInitialCapital;
+  const spreadRiskGate = evaluatePreTradeRiskGate({
+    userId,
+    cfg,
+    mode: cleanMode,
+    scopeConfigId,
+    candidateRiskRs: Math.max(0, Number(plan.max_loss_rs || 0)),
+    equity: spreadEquity,
+  });
+  if (!spreadRiskGate.ok) {
+    logTradeEvent(userId, { configId: cfg.id, mode: cleanMode, eventType: 'RISK_BLOCK', message: spreadRiskGate.summary });
+    throw new Error(spreadRiskGate.summary);
+  }
+
   const effectiveLots = Math.max(1, Number(plan.lots || cfg.lots || 1));
   const effectiveLotSize = Math.max(1, Number(plan.lot_size || cfg.lot_size || 65));
   const quantity = Math.max(1, Number(plan.quantity || (effectiveLots * effectiveLotSize)));
@@ -2140,6 +2477,7 @@ async function openSpreadPosition(pythonBin, { userId, configId = null, mode = '
         lot_size: effectiveLotSize,
         quantity,
         price: Number(leg.ltp),
+        client_order_id: generateId('ord'),
         broker_credentials: cleanMode === 'live' ? liveOrderCreds : null,
       }, 45000, { env: cleanMode === 'live' ? liveOrderEnv : build5PaisaChildEnv(null, { allowHostEnv: false }) });
     } catch (err) {
@@ -2154,7 +2492,9 @@ async function openSpreadPosition(pythonBin, { userId, configId = null, mode = '
         if (aShort !== bShort) return aShort ? -1 : 1;
         return 0;
       });
+
       const rollbackNotes = [];
+      const failedRollbacks = [];
       for (const filled of rollbackQueue) {
         try {
           const closeSide = filled.side === 'SELL' ? 'BUY' : 'SELL';
@@ -2174,20 +2514,45 @@ async function openSpreadPosition(pythonBin, { userId, configId = null, mode = '
             broker_credentials: cleanMode === 'live' ? liveOrderCreds : null,
           }, 45000, { env: cleanMode === 'live' ? liveOrderEnv : build5PaisaChildEnv(null, { allowHostEnv: false }) });
           rollbackNotes.push(`${filled.leg.contract_symbol}:${rbRes.ok ? 'ROLLED_BACK' : rbRes.error}`);
+          if (!rbRes.ok) failedRollbacks.push(`${filled.leg.contract_symbol}: ${rbRes.error || 'rollback rejected'}`);
         } catch (rbErr) {
           rollbackNotes.push(`${filled.leg.contract_symbol}:ERR(${rbErr.message})`);
+          failedRollbacks.push(`${filled.leg.contract_symbol}: ${rbErr.message}`);
         }
       }
       const errDetail = orderRes?.error || `Leg ${legSide} ${leg.contract_symbol} failed`;
       logTradeEvent(userId, {
         configId: cfg.id,
         mode: cleanMode,
-        eventType: 'SPREAD_ROLLBACK',
+        eventType: failedRollbacks.length ? 'NEEDS_RECONCILIATION' : 'SPREAD_ROLLBACK',
         message: `Spread leg failed (${legSide} ${leg.contract_symbol}): ${errDetail}${rollbackNotes.length ? ` | Rollback: ${rollbackNotes.join(', ')}` : ''}`,
       });
+      if (failedRollbacks.length) {
+        recordReconciliationAlert(userId, {
+          configId: cfg.id,
+          mode: cleanMode,
+          severity: 'CRITICAL',
+          summary: `Spread rollback incomplete — check broker positions immediately (${failedRollbacks.join('; ')})`,
+          detail: {
+            failedLeg: `${legSide} ${leg.contract_symbol}`,
+            error: errDetail,
+            rollbackFailures: failedRollbacks,
+            rollbackAttempts: rollbackNotes,
+          },
+        });
+      }
       throw new Error(`Spread execution aborted: ${errDetail}`);
     }
 
+    if (cleanMode === 'live' && orderRes.status !== 'FILLED') {
+      recordReconciliationAlert(userId, {
+        configId: cfg.id,
+        mode: cleanMode,
+        severity: 'HIGH',
+        summary: `Broker fill not confirmed for spread leg ${leg.contract_symbol}; verify order ${orderRes.order_id || 'status'}.`,
+        detail: { orderId: orderRes.order_id || null, status: orderRes.status || 'SUBMITTED', contract: leg.contract_symbol },
+      });
+    }
     filledLegs.push({ leg, side: legSide, orderRes });
   }
 
@@ -3256,6 +3621,28 @@ async function evaluateAndMaybeEnterConfig(pythonBin, cfg, { overrideSpot = null
       }
     }
 
+    const spreadScopeId = (cfg.mode === 'paper' && cfg.arena_tag) ? cfg.id : null;
+    const spreadPnl = computePnlSummary(cfg.user_id, cfg.mode);
+    const spreadEquity = spreadPnl.equity > 1000 ? spreadPnl.equity : CONFIG.paperInitialCapital;
+    const spreadGate = evaluatePreTradeRiskGate({
+      userId: cfg.user_id,
+      cfg,
+      mode: cfg.mode,
+      scopeConfigId: spreadScopeId,
+      candidateRiskRs: Math.max(0, Number(plan.max_loss_rs || 0)),
+      equity: spreadEquity,
+    });
+    if (!spreadGate.ok) {
+      pendingSignalByConfig.delete(cfg.id);
+      const blockedSig = { ...sig, action: 'HOLD', signal_kind: 'RISK_GATE_BLOCK', reason: spreadGate.summary };
+      db.run(
+        'UPDATE auto_configs SET last_signal = ?, updated_at = ? WHERE id = ?',
+        [JSON.stringify(blockedSig), new Date().toISOString(), cfg.id]
+      );
+      logTradeEvent(cfg.user_id, { configId: cfg.id, mode: cfg.mode, eventType: 'RISK_BLOCK', message: spreadGate.summary });
+      return { action: 'RISK_GATE_BLOCK', sig: blockedSig };
+    }
+
     const requiredConfirmations = 2;
     const sigKey = `${sig.action}:${plan.spread_type || ''}:${plan.short_strike || plan.ce_short_strike || ''}:${plan.expiry || ''}`;
     const prev = pendingSignalByConfig.get(cfg.id);
@@ -3326,6 +3713,36 @@ async function evaluateAndMaybeEnterConfig(pythonBin, cfg, { overrideSpot = null
       message: riskBudgetBlockMsg,
     });
     return { action: 'RISK_BUDGET_BLOCK', sig: blockedSig };
+  }
+
+  const singleScopeId = (cfg.mode === 'paper' && cfg.arena_tag) ? cfg.id : null;
+  const singlePnl = computePnlSummary(cfg.user_id, cfg.mode);
+  const singleEquity = singlePnl.equity > 1000 ? singlePnl.equity : CONFIG.paperInitialCapital;
+  const singleSizing = sig.sizing || {};
+  const estimatedLots = (cfg.use_vol_sizing && Number(singleSizing.recommended_lots) >= 1)
+    ? Math.max(1, Math.min(Number(cfg.lots), Math.floor(Number(singleSizing.recommended_lots))))
+    : Math.max(1, Number(cfg.lots || 1));
+  const estimatedStopPct = (cfg.use_vol_sizing && Number(singleSizing.effective_stop_loss_pct) >= 2)
+    ? Number(singleSizing.effective_stop_loss_pct)
+    : Number(cfg.stop_loss_pct || 25);
+  const estimatedRiskRs = Math.max(0, Number(contract.ltp || 0) * estimatedLots * Number(contract.lot_size || cfg.lot_size || 65) * (estimatedStopPct / 100));
+  const singleGate = evaluatePreTradeRiskGate({
+    userId: cfg.user_id,
+    cfg,
+    mode: cfg.mode,
+    scopeConfigId: singleScopeId,
+    candidateRiskRs: estimatedRiskRs,
+    equity: singleEquity,
+  });
+  if (!singleGate.ok) {
+    pendingSignalByConfig.delete(cfg.id);
+    const blockedSig = { ...sig, action: 'HOLD', signal_kind: 'RISK_GATE_BLOCK', reason: singleGate.summary };
+    db.run(
+      'UPDATE auto_configs SET last_signal = ?, updated_at = ? WHERE id = ?',
+      [JSON.stringify(blockedSig), new Date().toISOString(), cfg.id]
+    );
+    logTradeEvent(cfg.user_id, { configId: cfg.id, mode: cfg.mode, eventType: 'RISK_BLOCK', message: singleGate.summary });
+    return { action: 'RISK_GATE_BLOCK', sig: blockedSig };
   }
 
   // Require consecutive matching, non-falling evaluations across ALL strategies before entering
@@ -4558,6 +4975,15 @@ module.exports = {
   computePnlSummary,
   getDashboardState,
   getDailyPnlBreakdown,
+  getTradeReview,
+  runTradeMonteCarlo,
+  recordReconciliationAlert,
+  listReconciliationAlerts,
+  resolveReconciliationAlert,
+  claimOrderIdempotency,
+  completeOrderIdempotency,
+  releaseOrderIdempotency,
+  evaluatePreTradeRiskGate,
   listContracts,
   getLearningState,
   retrainLearning,

@@ -153,19 +153,48 @@ class FivePaisaAdapter(BaseBrokerAdapter):
                 tick_units = raw_limit / 0.05
                 ticks = math.ceil(tick_units - 1e-10) if side == "BUY" else math.floor(tick_units + 1e-10)
                 protected_price = round(max(1, ticks) * 0.05, 2)
-            resp = client.place_order(
-                OrderType=order_side,
-                Exchange="N",
-                ExchangeType="D",
-                ScripCode=scrip_code,
-                Qty=quantity,
-                Price=protected_price,
-                IsIntraday=bool(req.is_intraday),
-            )
+            order_args = {
+                "OrderType": order_side,
+                "Exchange": "N",
+                "ExchangeType": "D",
+                "ScripCode": scrip_code,
+                "Qty": quantity,
+                "Price": protected_price,
+                "IsIntraday": bool(req.is_intraday),
+            }
+            if req.client_order_id:
+                import inspect
+
+                try:
+                    if "RemoteOrderID" in inspect.signature(client.place_order).parameters:
+                        order_args["RemoteOrderID"] = str(req.client_order_id)[:20]
+                except (TypeError, ValueError):
+                    pass
+            resp = client.place_order(**order_args)
             ok, order_id, msg = _parse_5paisa_order_response(resp)
             if not ok:
                 return OrderResult(ok=False, broker=self.name, side=side, scrip_code=scrip_code, error=msg)
-            fees = estimate_fees(price, quantity)
+            signal_price = round(price, 2)
+            fill_price, fill_source, slippage_rs, order_status = _reconcile_fill_from_order_book(
+                client,
+                order_id=order_id,
+                signal_price=signal_price,
+                side=side,
+            )
+            if fill_source == "order_book":
+                order_status = "FILLED"
+            if order_status in {"REJECTED", "CANCELLED", "CANCELED", "FAILED"}:
+                return OrderResult(
+                    ok=False,
+                    broker=self.name,
+                    side=side,
+                    order_id=order_id,
+                    scrip_code=scrip_code,
+                    status=order_status,
+                    error=f"5paisa order {order_status.lower()} after submission (OrderID: {order_id}).",
+                )
+            fees = estimate_fees(fill_price if fill_source == "order_book" else signal_price, quantity)
+            slip_note = f" | slip ₹{slippage_rs:+.2f} ({fill_source})" if fill_source == "order_book" else " (est. fill)"
             return OrderResult(
                 ok=True,
                 broker=self.name,
@@ -173,13 +202,16 @@ class FivePaisaAdapter(BaseBrokerAdapter):
                 order_id=order_id,
                 scrip_code=scrip_code,
                 side=side,
-                fill_price=0.0,
+                fill_price=fill_price if fill_source == "order_book" else 0.0,
+                signal_price=signal_price,
+                slippage_rs=slippage_rs,
+                fill_source=fill_source,
                 quantity=quantity,
                 lots=lots,
                 fees=fees,
-                status="SUBMITTED",
+                status=order_status,
                 message=(
-                    f"5paisa live {side} {order_type} order submitted (OrderID: {order_id}). "
+                    f"5paisa live {side} {order_type} order submitted (OrderID: {order_id}){slip_note}. "
                     f"{f'Protected limit ₹{protected_price:.2f}. ' if order_type == 'LIMIT' else ''}{msg}"
                 ),
             )
@@ -198,3 +230,45 @@ class FivePaisaAdapter(BaseBrokerAdapter):
             return {"ok": True, "broker": self.name, "orders": rows if isinstance(rows, list) else []}
         except Exception as exc:
             return {"ok": False, "broker": self.name, "error": str(exc)}
+
+
+def _reconcile_fill_from_order_book(
+    client: Any,
+    order_id: str,
+    signal_price: float,
+    side: str = "BUY",
+) -> tuple[float, str, float, str]:
+    estimated_price = round(float(signal_price or 0.0), 2)
+    target_id = str(order_id or "").strip()
+    if not target_id or not hasattr(client, "order_book"):
+        return estimated_price, "estimated", 0.0, "SUBMITTED"
+    try:
+        rows = client.order_book()
+        if not isinstance(rows, list):
+            return estimated_price, "estimated", 0.0, "SUBMITTED"
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            row_ids = {
+                str(row.get(key) or "").strip()
+                for key in ("BrokerOrderId", "BrokerOrderID", "ExchOrderID", "ExchOrderId", "OrderID", "OrderId")
+            }
+            if target_id not in row_ids:
+                continue
+            fill = 0.0
+            for key in ("AveragePrice", "AvgPrice", "TradedPrice", "ExecutedPrice"):
+                try:
+                    candidate = float(row.get(key) or 0.0)
+                    if candidate > 0 and math.isfinite(candidate):
+                        fill = candidate
+                        break
+                except (TypeError, ValueError, OverflowError):
+                    continue
+            status = str(row.get("OrderStatus") or row.get("Status") or "SUBMITTED").strip().upper()
+            if fill > 0:
+                slip = (fill - estimated_price) if side == "BUY" else (estimated_price - fill)
+                return round(fill, 2), "order_book", round(slip, 2), "FILLED"
+            return estimated_price, "estimated", 0.0, status or "SUBMITTED"
+    except Exception:
+        return estimated_price, "estimated", 0.0, "SUBMITTED"
+    return estimated_price, "estimated", 0.0, "SUBMITTED"

@@ -255,6 +255,7 @@ def execute_order(payload: dict[str, Any], side: str) -> dict[str, Any]:
             is_intraday=is_intraday,
             order_type=order_type,
             limit_buffer_pct=limit_buffer_pct,
+            client_order_id=str(payload.get("client_order_id") or ""),
         )
         return adapter.place_order(broker_creds, req).to_dict()
     except Exception as exc:

@@ -6,6 +6,8 @@ import math
 import re
 from datetime import datetime, timedelta, timezone
 
+from engine.nse_calendar import adjust_to_prev_trading_day
+
 # Symbol metadata and default fallbacks used throughout the trade engine.
 DEFAULT_LOT_SIZES = {
     "^NSEI": 65,
@@ -150,19 +152,24 @@ def next_weekly_expiry(symbol: str = "^NSEI") -> tuple[str, float]:
     if _is_weekly_expiry_symbol(symbol):
         target_weekday = 1  # Tue=1 (NSE shifted index/stock expiries to Tuesday)
         days_ahead = (target_weekday - now.weekday()) % 7
-        if days_ahead == 0 and now.hour >= 15:
-            days_ahead = 7
-        exp_dt = now + timedelta(days=days_ahead)
-        return exp_dt.strftime("%Y-%m-%d"), float(max(1, days_ahead))
+        candidate = now.date() + timedelta(days=days_ahead)
+        while True:
+            expiry = adjust_to_prev_trading_day(candidate)
+            if expiry > now.date() or (expiry == now.date() and now.hour < 15):
+                break
+            candidate += timedelta(days=7)
+        dte = max(1, (expiry - now.date()).days)
+        return expiry.isoformat(), float(dte)
 
     # Monthly-only contract (BANKNIFTY, FINNIFTY, MIDCPNIFTY, F&O stocks): last Tuesday of current or next month
-    today_naive = datetime(now.year, now.month, now.day)
     cand = _last_tuesday_of_month(now.year, now.month)
-    if cand < today_naive or (cand == today_naive and now.hour >= 15):
+    expiry = adjust_to_prev_trading_day(cand.date())
+    if expiry < now.date() or (expiry == now.date() and now.hour >= 15):
         next_year, next_month = (now.year + 1, 1) if now.month == 12 else (now.year, now.month + 1)
         cand = _last_tuesday_of_month(next_year, next_month)
-    dte = max(1, (cand - today_naive).days)
-    return cand.strftime("%Y-%m-%d"), float(dte)
+        expiry = adjust_to_prev_trading_day(cand.date())
+    dte = max(1, (expiry - now.date()).days)
+    return expiry.isoformat(), float(dte)
 
 
 def select_strike(spot: float, strike_step: float, option_type: str, strike_mode: str = "ATM") -> float:

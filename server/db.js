@@ -128,6 +128,9 @@ CREATE TABLE IF NOT EXISTS auto_configs (
   max_open_positions INTEGER NOT NULL DEFAULT 2,
   max_daily_loss REAL NOT NULL DEFAULT 10000.0,
   max_daily_profit REAL NOT NULL DEFAULT 0.0,
+  max_consecutive_losses INTEGER NOT NULL DEFAULT 0,
+  max_portfolio_heat_pct REAL NOT NULL DEFAULT 0.0,
+  max_drawdown_pct REAL NOT NULL DEFAULT 0.0,
   cooldown_minutes INTEGER NOT NULL DEFAULT 15,
   data_source TEXT NOT NULL DEFAULT 'sample',
   strategy_mode TEXT NOT NULL DEFAULT 'AUTO_SWITCH_CE_PE',
@@ -384,6 +387,33 @@ CREATE INDEX IF NOT EXISTS idx_learning_user_sym ON learning_states(user_id, sym
 CREATE INDEX IF NOT EXISTS idx_advisor_runs_ts ON advisor_runs(created_at);
 CREATE INDEX IF NOT EXISTS idx_news_archive_sym_ts ON news_archive(symbol, fetched_at);
 CREATE INDEX IF NOT EXISTS idx_invite_codes_email ON invite_codes(email);
+
+CREATE TABLE IF NOT EXISTS order_idempotency (
+  idempotency_key TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  mode TEXT NOT NULL,
+  action TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'IN_PROGRESS',
+  response_json TEXT,
+  created_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS reconciliation_alerts (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  config_id TEXT,
+  mode TEXT NOT NULL,
+  spread_group_id TEXT,
+  severity TEXT NOT NULL DEFAULT 'CRITICAL',
+  summary TEXT NOT NULL,
+  detail_json TEXT,
+  status TEXT NOT NULL DEFAULT 'OPEN',
+  created_at TEXT NOT NULL,
+  resolved_at TEXT,
+  resolved_note TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_reconciliation_alerts_user ON reconciliation_alerts(user_id, status, created_at);
 `;
 
 async function initDb() {
@@ -445,6 +475,9 @@ function migrateSchema(dbInstance) {
     ['selected_expiry', 'TEXT'],
     ['pnl_drop_exit_pct', 'REAL NOT NULL DEFAULT 15.0'],
     ['max_daily_profit', 'REAL NOT NULL DEFAULT 0.0'],
+    ['max_consecutive_losses', 'INTEGER NOT NULL DEFAULT 0'],
+    ['max_portfolio_heat_pct', 'REAL NOT NULL DEFAULT 0.0'],
+    ['max_drawdown_pct', 'REAL NOT NULL DEFAULT 0.0'],
     ['execution_broker', "TEXT NOT NULL DEFAULT '5paisa'"],
   ];
   for (const [col, defSql] of additions) {
