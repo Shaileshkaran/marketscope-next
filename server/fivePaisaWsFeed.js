@@ -274,6 +274,9 @@ function normalizeTick(raw) {
 class FivePaisaWsFeed extends EventEmitter {
   constructor() {
     super();
+    this.on('error', (err) => {
+      console.error('[5paisa-ws] WebSocket transport error:', err?.message || err);
+    });
     this.ws = null;
     this.running = false;
     this.connecting = false;
