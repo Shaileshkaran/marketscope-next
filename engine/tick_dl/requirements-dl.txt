@@ -1,0 +1,8 @@
+# Optional deep-learning dependencies for engine/tick_dl (install on Mac M4 / GPU machine)
+# Keep separate from engine/requirements.txt so core MarketScope stays lightweight.
+numpy>=1.26.0
+torch>=2.3.0
+scikit-learn>=1.5.0
+lightgbm>=4.3.0
+onnx>=1.16.0
+onnxruntime>=1.18.0
