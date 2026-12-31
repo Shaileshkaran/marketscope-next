@@ -910,6 +910,21 @@ app.get('/api/auto/state', requireAuth, (req, res) => {
   });
 });
 
+app.get('/api/auto/bayesian-selector', requireAuth, tradeLimiter, async (req, res) => {
+  try {
+    const mode = req.query.mode === 'live' && req.entitlements.canLiveTrade ? 'live' : 'paper';
+    const configId = typeof req.query.configId === 'string' ? req.query.configId.trim() : null;
+    const result = await trading.getBayesianSelector(PYTHON_BIN, req.user.id, {
+      mode,
+      configId: configId || null,
+      labsArtifact: labs.getState(),
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ ok: false, error: err.message || 'Could not compute Bayesian 30m advice.' });
+  }
+});
+
 app.get('/api/auto/contracts', requireAuth, async (req, res) => {
   try {
     const symbol = sanitizeSymbol(req.query.symbol || '^NSEI');

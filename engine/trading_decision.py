@@ -1189,6 +1189,11 @@ def evaluate_signal(payload: dict[str, Any]) -> dict[str, Any]:
         "action": recommended_action,
         "selected_option_type": option_type_pref,
         "allowed_by_selection": allowed_by_selection,
+        "intraday_bars": (
+            (snap.get("meta_bars") or [])[-12:]
+            if payload.get("include_intraday_bars") and str(snap.get("signal_timeframe") or "").lower() == "5m"
+            else []
+        ),
         "recommended_contract": {
             "option_type": final_opt_type,
             "strike": strike,

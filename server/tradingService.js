@@ -27,6 +27,7 @@ const {
   validateRequestedDataSource,
 } = require('./auth');
 const { pythonGate } = require('./concurrency');
+const { calculateBayesianSelector } = require('./bayesianSelector');
 const {
   fivePaisaWsFeed,
   KNOWN_INDEX_SCRIPS,
@@ -1706,7 +1707,13 @@ async function samplePostExitTelemetry(pythonBin, { force = false, nowMs = Date.
   return { checked };
 }
 
-async function evaluateConfig(pythonBin, userId, configId, { overrideSpot = null, liveSpot = null, requireEnabled = false } = {}) {
+async function evaluateConfig(pythonBin, userId, configId, {
+  overrideSpot = null,
+  liveSpot = null,
+  requireEnabled = false,
+  persistSignal = true,
+  includeIntradayBars = false,
+} = {}) {
   const cfg = configId
     ? db.get('SELECT * FROM auto_configs WHERE id = ? AND user_id = ?', [configId, userId])
     : ensureDefaultConfig(userId);
@@ -1731,6 +1738,7 @@ async function evaluateConfig(pythonBin, userId, configId, { overrideSpot = null
     override_spot: overrideSpot,
     live_spot: liveSpot,
     broker_credentials: brokerCreds,
+    include_intraday_bars: Boolean(includeIntradayBars),
   }, 60000, { env: spawnEnv });
 
   if (!res.ok) {
@@ -1744,18 +1752,20 @@ async function evaluateConfig(pythonBin, userId, configId, { overrideSpot = null
     }
   }
 
-  const now = new Date().toISOString();
-  db.run(
-    'UPDATE auto_configs SET last_signal = ?, smoothed_resistance = ?, tested_resistance = ?, last_run_at = ?, updated_at = ? WHERE id = ?',
-    [
-      JSON.stringify(res),
-      res.smoothed_resistance ?? null,
-      res.tested_resistance ? 1 : 0,
-      now,
-      now,
-      cfg.id,
-    ]
-  );
+  if (persistSignal) {
+    const now = new Date().toISOString();
+    db.run(
+      'UPDATE auto_configs SET last_signal = ?, smoothed_resistance = ?, tested_resistance = ?, last_run_at = ?, updated_at = ? WHERE id = ?',
+      [
+        JSON.stringify(res),
+        res.smoothed_resistance ?? null,
+        res.tested_resistance ? 1 : 0,
+        now,
+        now,
+        cfg.id,
+      ]
+    );
+  }
 
   return res;
 }
@@ -4705,6 +4715,60 @@ function variantKeyFromStrategy(strategyMode, autoSwitchProfile) {
   return sm;
 }
 
+async function getBayesianSelector(pythonBin, userId, {
+  mode = 'paper',
+  configId = null,
+  labsArtifact = null,
+} = {}) {
+  const entitlements = getUserEntitlements(userId);
+  const requestedMode = mode === 'live' && entitlements?.canLiveTrade ? 'live' : 'paper';
+  let cfg = configId
+    ? db.get('SELECT * FROM auto_configs WHERE id = ? AND user_id = ?', [configId, userId])
+    : db.get(
+      'SELECT * FROM auto_configs WHERE user_id = ? AND mode = ? AND arena_tag IS NULL ORDER BY created_at ASC LIMIT 1',
+      [userId, requestedMode]
+    );
+  if (configId && !cfg) {
+    const err = new Error('Automation config not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (!cfg) cfg = ensureDefaultConfig(userId);
+  if (!cfg) throw new Error('No automation config is available for Bayesian advice.');
+  if (cfg.mode === 'live' && !entitlements?.canLiveTrade) {
+    const err = new Error('Live Bayesian advice requires Live trading access.');
+    err.statusCode = 403;
+    throw err;
+  }
+
+  const cleanMode = cfg.mode === 'live' ? 'live' : 'paper';
+  const signal = await evaluateConfig(pythonBin, userId, cfg.id, {
+    persistSignal: false,
+    includeIntradayBars: true,
+  });
+  const closedTrades = db.all(
+    `SELECT id, spread_group_id, spread_type, entry_price, stop_loss_price,
+            quantity, max_loss_cap, realized_pnl, entry_context_json
+     FROM positions
+     WHERE user_id = ? AND mode = ? AND symbol = ? AND status = 'CLOSED'
+     ORDER BY COALESCE(closed_at, opened_at) DESC
+     LIMIT 2000`,
+    [userId, cleanMode, cfg.symbol]
+  );
+  const candidates = ARENA_VARIANTS.map((variant) => ({ key: variant.key, label: variant.label }));
+  const currentStrategy = variantKeyFromStrategy(cfg.strategy_mode, cfg.auto_switch_profile);
+
+  return calculateBayesianSelector({
+    bars: signal.intraday_bars,
+    artifact: labsArtifact,
+    snapshotRegime: signal.regime_state,
+    trades: closedTrades,
+    candidates,
+    currentStrategy,
+    isSimulated: signal.is_simulated !== false,
+  });
+}
+
 function sanitizeExpiryDate(raw) {
   const s = String(raw || '').trim();
   return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null;
@@ -5128,6 +5192,7 @@ module.exports = {
   getDashboardState,
   getDailyPnlBreakdown,
   getTradeReview,
+  getBayesianSelector,
   runTradeMonteCarlo,
   recordReconciliationAlert,
   listReconciliationAlerts,
