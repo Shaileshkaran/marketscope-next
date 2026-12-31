@@ -33,6 +33,7 @@ const {
   KNOWN_INDEX_SCRIPS,
   SYMBOL_BY_TOKEN,
 } = require('./fivePaisaWsFeed');
+const { tickRecorder } = require('./tickRecorder');
 
 const AUTO_TRADER_SCRIPT = path.join(CONFIG.rootDir, 'engine', 'auto_trader.py');
 
@@ -4462,6 +4463,7 @@ async function startWsFeed(pythonBin, opts = {}) {
   if (!wsTickHandlerAttached) {
     wsTickHandlerAttached = true;
     fivePaisaWsFeed.on('tick', (tick) => {
+      tickRecorder.recordTick(tick);
       if (!wsPythonBin) return;
       handleLiveTick(wsPythonBin, tick).catch((err) => {
         console.error('[5paisa-ws] Tick handler error:', err?.message || err);
