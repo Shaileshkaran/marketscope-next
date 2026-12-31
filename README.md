@@ -60,6 +60,7 @@ A local desktop decision-support workbench for **stocks, Nifty 50, Bank Nifty, a
 - Live open-position P&L uses the 5paisa derivative market feed for known ScripCodes, refreshes from the web client every 15 seconds when WebSocket ticks are unavailable, and retains the last confirmed mark rather than substituting a theoretical price when the live quote fails.
 - The dashboard's trade review reports realized R-multiples, expectancy, SQN, drawdown, and coaching cues. Its Monte Carlo panel bootstraps the user's closed-trade R-multiples; it is a scenario simulation, not a forecast.
 - Trade review also groups closed trades into 30-minute NSE entry windows and uses robust Student-t Bayesian MCMC to estimate strategy edge. It requires at least eight independent sessions per candidate and reports no recommendation when evidence is weak; it does not simulate from candle-only data or switch strategies automatically.
+- Manual CE/PE entries now show a backend pre-trade preview of the selected contract, quote source/evaluation time, quantity, premium outlay, stop/target, estimated round-trip fees, and risk-gate results. Confirming submits through the normal live validation and idempotent order path; previews are estimates, not guaranteed fills.
 - Manual single-position submissions accept an `Idempotency-Key` header so a retry can return the original result instead of placing a duplicate order.
 
 ---
@@ -289,7 +290,7 @@ Signal evaluation also returns a `strategy_candidates.vwap_reversion` shadow res
 3. Open **Auto-Trade & PnL** to test paper trading immediately:
    - Choose `AUTO` (CE/PE by spot direction & resistance/support), `CE Only`, or `PE Only`
    - Configure strike offset (`ATM` / `ITM1` / `OTM1` / `OTM2`), lots, SL %, Target %, Trailing SL %, resistance buffer %, max daily loss, and cooldown
-   - Click **Evaluate Signal**, **Open CE Now** / **Open PE Now**, **Simulate Tick (Paper)**, or **Run 1-Day Replay (Paper)** to see the interactive **PnL Over Time** SVG graph populate with entry/exit markers
+   - Click **Evaluate Signal**, then **Preview CE Trade** / **Preview PE Trade** to inspect the contract, estimated exposure, exit levels, and risk checks before choosing **Confirm & Open**; or use **Simulate Tick (Paper)** / **Run 1-Day Replay (Paper)** to see the interactive **PnL Over Time** SVG graph
    - Click **Kill Switch (Close All)** to pause automation and flatten all open positions
 4. Open **Broker & Billing** to test **Razorpay Sandbox Checkout** (enabled automatically when `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` are blank in `.env`) and the **Self-Hosted Admin Console**.
 

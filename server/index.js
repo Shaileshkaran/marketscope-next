@@ -1150,10 +1150,43 @@ app.post('/api/auto/learning/rollback', requireAuth, tradeLimiter, (req, res) =>
   }
 });
 
+function parseManualOpenOptions(body = {}) {
+  const rawStrike = body?.strike;
+  return {
+    configId: body?.configId || null,
+    mode: body?.mode === 'live' ? 'live' : 'paper',
+    forceOptionType: ['CE', 'PE'].includes(String(body?.optionType || '').toUpperCase())
+      ? String(body.optionType).toUpperCase()
+      : null,
+    forceStrike: rawStrike !== null && rawStrike !== undefined && String(rawStrike).trim() !== '' && Number(rawStrike) > 0
+      ? Number(rawStrike)
+      : null,
+    forceExpiry: body?.expiry && /^\d{4}-\d{2}-\d{2}$/.test(String(body.expiry).trim())
+      ? String(body.expiry).trim()
+      : null,
+    forceSymbol: body?.symbol ? sanitizeSymbol(body.symbol) : null,
+    enforceOptionAnalysis: Boolean(body?.enforceOptionAnalysis),
+  };
+}
+
+app.post('/api/auto/preview', requireAuth, tradeLimiter, async (req, res) => {
+  try {
+    const preview = await trading.openPosition(PYTHON_BIN, {
+      userId: req.user.id,
+      ...parseManualOpenOptions(req.body),
+      previewOnly: true,
+    });
+    res.json({ ok: true, preview });
+  } catch (err) {
+    res.status(err.statusCode || 400).json({ ok: false, error: err.message });
+  }
+});
+
 app.post('/api/auto/open', requireAuth, tradeLimiter, async (req, res) => {
   let idempotencyKey = '';
   try {
-    const mode = req.body?.mode === 'live' ? 'live' : 'paper';
+    const openOptions = parseManualOpenOptions(req.body);
+    const mode = openOptions.mode;
     const rawIdempotencyKey = req.headers['idempotency-key'] || req.body?.idempotencyKey || '';
     const idempotency = trading.claimOrderIdempotency(req.user.id, {
       key: rawIdempotencyKey,
@@ -1171,49 +1204,33 @@ app.post('/api/auto/open', requireAuth, tradeLimiter, async (req, res) => {
       });
     }
     idempotencyKey = idempotency.key;
-    const forceOptionType = ['CE', 'PE'].includes(String(req.body?.optionType || '').toUpperCase())
-      ? String(req.body.optionType).toUpperCase()
-      : null;
-    const rawStrike = req.body?.strike;
-    const forceStrike = rawStrike !== null && rawStrike !== undefined && String(rawStrike).trim() !== '' && Number(rawStrike) > 0
-      ? Number(rawStrike)
-      : null;
-    const forceExpiry = req.body?.expiry && /^\d{4}-\d{2}-\d{2}$/.test(String(req.body.expiry).trim())
-      ? String(req.body.expiry).trim()
-      : null;
-    const forceSymbol = req.body?.symbol ? sanitizeSymbol(req.body.symbol) : null;
     const autoStart = Boolean(req.body?.autoStart);
 
     const position = await trading.openPosition(PYTHON_BIN, {
       userId: req.user.id,
-      configId: req.body?.configId || null,
-      mode,
-      forceOptionType,
-      forceStrike,
-      forceExpiry,
-      forceSymbol,
-      enforceOptionAnalysis: Boolean(req.body?.enforceOptionAnalysis),
+      ...openOptions,
     });
 
+    let autoStartPausedCount = 0;
     if (autoStart && position.config_id) {
-      db.run(
-        'UPDATE auto_configs SET is_enabled = 1, kill_switch = 0, updated_at = ? WHERE id = ? AND user_id = ?',
-        [new Date().toISOString(), position.config_id, req.user.id]
-      );
-      trading.syncWsSubscriptions();
-      trading.logTradeEvent(req.user.id, {
-        configId: position.config_id,
-        positionId: position.id,
-        mode,
-        eventType: 'SIGNAL',
-        message: `Auto-manage ENABLED for ${position.contract_symbol} (auto SL/Target/Trailing SL/Flip/Square-Off).`,
-      });
+      const activation = trading.activateAutomationConfig(req.user.id, position.config_id);
+      if (activation) {
+        autoStartPausedCount = activation.pausedCount;
+        trading.logTradeEvent(req.user.id, {
+          configId: position.config_id,
+          positionId: position.id,
+          mode,
+          eventType: 'SIGNAL',
+          message: `Auto-manage ENABLED for ${position.contract_symbol} (auto SL/Target/Trailing SL/Flip/Square-Off).${autoStartPausedCount ? ` Paused ${autoStartPausedCount} previous same-mode watcher(s); open positions remain open and monitored.` : ''}`,
+        });
+      }
     }
 
     const pnlScope = String(req.body?.pnlScope || 'today').toLowerCase() === 'all' ? 'all' : 'today';
     const response = {
       ok: true,
       position,
+      autoStartPausedCount,
       state: trading.getDashboardState(req.user.id, mode, { pnlScope }),
     };
     trading.completeOrderIdempotency(idempotencyKey, response);

@@ -499,8 +499,8 @@
               <h3 class="text-sm font-bold text-[var(--foreground)]">8. Interactive Option Contract Picker</h3>
               <span class="px-2 py-0.5 rounded-md text-xs font-medium bg-[var(--accent)] text-[var(--foreground)] shrink-0">UI</span>
             </div>
-            <p class="text-xs text-[var(--muted-foreground)]">Choose an exact underlying, expiry date, option type (<code class="text-xs">CE</code> / <code class="text-xs">PE</code>), and strike price directly in the UI with live theoretical or broker LTP quotes, then open immediately or enable automatic open/close management (<code class="text-xs">autoStart</code>).</p>
-            <div class="text-xs mono text-[var(--primary)]">GET /api/auto/contracts</div>
+            <p class="text-xs text-[var(--muted-foreground)]">Choose an exact underlying, expiry date, option type (<code class="text-xs">CE</code> / <code class="text-xs">PE</code>), and strike price; review the quote source, evaluation time, quantity, premium outlay, stop/target, estimated fees, and risk gates before confirming the open. Execution rechecks current data and risk gates; automatic position management remains optional (<code class="text-xs">autoStart</code>).</p>
+            <div class="text-xs mono text-[var(--primary)]">GET /api/auto/contracts · POST /api/auto/preview · POST /api/auto/open</div>
           </article>
 
           <article class="feature-card rounded-xl bg-[var(--background)] border border-[var(--border)] p-4 space-y-2" data-cat="autotrade">
@@ -1471,6 +1471,7 @@ REM 3. Double-click start_windows.bat → opens http://localhost:3050</code></pr
         ['POST', '/api/auto/config', 'Auth', 'Save strategy mode, Regime/ML Meta/Triple-Barrier/Vol-Sizing & risk rules'],
         ['POST', '/api/auto/toggle', 'Auth', 'Start/pause automated scheduler for config'],
         ['POST', '/api/auto/evaluate', 'Auth', 'Evaluate BUY_CE / BUY_PE / HOLD signal'],
+        ['POST', '/api/auto/preview', 'Auth', 'Read-only CE/PE contract, sizing, fees estimate & risk-gate preview'],
         ['POST', '/api/auto/open', 'Auth', 'Open CE/PE position; supports Idempotency-Key retries'],
         ['POST', '/api/auto/close', 'Auth', 'Close single position or all open positions'],
         ['POST', '/api/auto/tick', 'Auth', 'Mark-to-market tick + adaptive exit checks'],

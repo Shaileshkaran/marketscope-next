@@ -63,6 +63,63 @@ async function main() {
   assert.equal(blocked.checks[0].check, 'portfolio_heat');
   assert.match(blocked.summary, /Portfolio heat cap/);
 
+  const previewInput = {
+    cfg: { id: 'preview-config' },
+    mode: 'paper',
+    effectiveCfg: { symbol: '^NSEI' },
+    evalRes: {
+      spot: 22500,
+      timestamp: '2026-12-31T04:20:00.000Z',
+      option_analysis: { ltp_source: '5paisa live chain' },
+    },
+    contract: {
+      contract_symbol: 'NIFTY 20261231 22500 CE',
+      option_type: 'CE',
+      strike: 22500,
+      expiry: '2026-12-31',
+      ltp: 100,
+    },
+    optionType: 'CE',
+    effectiveLots: 2,
+    effectiveLotSize: 65,
+    quantity: 130,
+    effectiveSlPct: 25,
+    effectiveTgtPct: 45,
+    candidateRiskRs: 3250,
+    accountEquity: 100000,
+    riskGate: { ok: true, checks: [], blocking: [], summary: 'Pre-trade risk gate passed.' },
+    riskBudgetBlockMsg: null,
+  };
+  const preview = trading.buildManualPositionPreview(previewInput);
+  assert.equal(preview.ok, true);
+  assert.equal(preview.quantity, 130);
+  assert.equal(preview.premiumOutlayRs, 13000);
+  assert.equal(preview.stopLossPrice, 75);
+  assert.equal(preview.targetPrice, 145);
+  assert.equal(preview.estimatedRoundTripFeesRs, 60.8);
+  assert.equal(preview.estimatedLossAtStopRs, 3310.8);
+  assert.equal(preview.candidateRiskPct, 3.25);
+  assert.equal(preview.quoteSource, '5paisa live chain');
+  assert.throws(
+    () => trading.buildManualPositionPreview({
+      ...previewInput,
+      contract: { ...previewInput.contract, ltp: 0 },
+    }),
+    /No valid option quote/
+  );
+
+  const blockedPreview = trading.buildManualPositionPreview({
+    ...previewInput,
+    riskGate: {
+      ok: false,
+      checks: [{ check: 'portfolio_heat', ok: false, detail: 'heat limit reached' }],
+      blocking: ['Portfolio heat cap reached.'],
+      summary: 'Risk gate blocked entry.',
+    },
+  });
+  assert.equal(blockedPreview.ok, false);
+  assert.match(blockedPreview.blockers[0], /Portfolio heat cap/);
+
   const now = new Date().toISOString();
   db.run(
     `INSERT INTO users (id, email, name, password_hash, created_at)

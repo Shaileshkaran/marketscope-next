@@ -1911,7 +1911,90 @@ function evaluatePreTradeRiskGate({ userId, cfg, mode, scopeConfigId = null, can
   };
 }
 
-async function openPosition(pythonBin, { userId, configId = null, mode = 'paper', forceOptionType = null, forceStrike = null, forceExpiry = null, forceSymbol = null, overrideSpot = null, liveSpot = null, customReason = null, customTs = null, enforceOptionAnalysis = false }) {
+function buildManualPositionPreview({
+  cfg,
+  mode,
+  effectiveCfg,
+  evalRes,
+  contract,
+  optionType,
+  effectiveLots,
+  effectiveLotSize,
+  quantity,
+  effectiveSlPct,
+  effectiveTgtPct,
+  candidateRiskRs,
+  accountEquity,
+  riskGate,
+  riskBudgetBlockMsg,
+}) {
+  const entryPrice = Number(contract.ltp);
+  if (!Number.isFinite(entryPrice) || entryPrice <= 0) {
+    throw new Error('No valid option quote is available for this pre-trade preview.');
+  }
+  const stopLossPrice = round2(Math.max(0.5, entryPrice * (1 - effectiveSlPct / 100)));
+  const targetPrice = round2(entryPrice * (1 + effectiveTgtPct / 100));
+  const premiumOutlayRs = round2(entryPrice * quantity);
+  const oneWayFeesRs = round2(20 + (premiumOutlayRs * 0.0008));
+  const roundTripFeesRs = round2(oneWayFeesRs * 2);
+  const lossAtStopRs = round2(Math.max(0, entryPrice - stopLossPrice) * quantity);
+  const profitAtTargetRs = round2(Math.max(0, targetPrice - entryPrice) * quantity);
+  const blockers = [
+    ...(riskBudgetBlockMsg ? [riskBudgetBlockMsg] : []),
+    ...(!riskGate.ok ? riskGate.blocking : []),
+  ];
+  const checks = [
+    {
+      check: 'entry_limits',
+      ok: true,
+      detail: 'Open-position, session-limit, and kill-switch checks passed; configured square-off constraints passed.',
+    },
+    {
+      check: 'strategy_risk_budget',
+      ok: !riskBudgetBlockMsg,
+      detail: riskBudgetBlockMsg || 'Strategy risk budget passed.',
+    },
+    ...(riskGate.checks || []),
+  ];
+
+  return {
+    ok: blockers.length === 0,
+    configId: cfg.id,
+    mode,
+    symbol: effectiveCfg.symbol,
+    contractSymbol: contract.contract_symbol,
+    optionType,
+    strike: Number(contract.strike),
+    expiry: contract.expiry,
+    spot: Number(evalRes.spot || 0),
+    quotePrice: entryPrice,
+    quoteSource: evalRes.option_analysis?.ltp_source || (evalRes.is_simulated ? 'Simulated / estimated' : 'Option market data'),
+    evaluatedAt: evalRes.timestamp || new Date().toISOString(),
+    isSimulated: Boolean(evalRes.is_simulated),
+    dataWarning: evalRes.fallback_notice || evalRes.option_chain_error || '',
+    lots: effectiveLots,
+    lotSize: effectiveLotSize,
+    quantity,
+    premiumOutlayRs,
+    estimatedRoundTripFeesRs: roundTripFeesRs,
+    stopLossPct: effectiveSlPct,
+    stopLossPrice,
+    targetPct: effectiveTgtPct,
+    targetPrice,
+    estimatedLossAtStopRs: round2(lossAtStopRs + roundTripFeesRs),
+    estimatedProfitAtTargetRs: round2(profitAtTargetRs - roundTripFeesRs),
+    candidateRiskRs: round2(candidateRiskRs),
+    candidateRiskPct: accountEquity > 0 ? round2(candidateRiskRs / accountEquity * 100) : 0,
+    riskGate: {
+      ok: riskGate.ok && !riskBudgetBlockMsg,
+      summary: blockers.length ? blockers.join(' | ') : riskGate.summary,
+      checks,
+    },
+    blockers,
+  };
+}
+
+async function openPosition(pythonBin, { userId, configId = null, mode = 'paper', forceOptionType = null, forceStrike = null, forceExpiry = null, forceSymbol = null, overrideSpot = null, liveSpot = null, customReason = null, customTs = null, enforceOptionAnalysis = false, previewOnly = false }) {
   const cfg = configId
     ? db.get('SELECT * FROM auto_configs WHERE id = ? AND user_id = ?', [configId, userId])
     : ensureDefaultConfig(userId);
@@ -2040,7 +2123,7 @@ async function openPosition(pythonBin, { userId, configId = null, mode = 'paper'
   }
 
   const riskBudgetBlockMsg = getRiskBudgetBlockReason(evalRes, cfg);
-  if (riskBudgetBlockMsg) {
+  if (riskBudgetBlockMsg && !previewOnly) {
     logTradeEvent(userId, { configId: cfg.id, mode: cleanMode, eventType: 'RISK_BLOCK', message: riskBudgetBlockMsg });
     throw new Error(riskBudgetBlockMsg);
   }
@@ -2071,6 +2154,25 @@ async function openPosition(pythonBin, { userId, configId = null, mode = 'paper'
     candidateRiskRs,
     equity: accountEquity,
   });
+  if (previewOnly) {
+    return buildManualPositionPreview({
+      cfg,
+      mode: cleanMode,
+      effectiveCfg,
+      evalRes,
+      contract,
+      optionType,
+      effectiveLots,
+      effectiveLotSize,
+      quantity,
+      effectiveSlPct,
+      effectiveTgtPct,
+      candidateRiskRs,
+      accountEquity,
+      riskGate,
+      riskBudgetBlockMsg,
+    });
+  }
   if (!riskGate.ok) {
     logTradeEvent(userId, { configId: cfg.id, mode: cleanMode, eventType: 'RISK_BLOCK', message: riskGate.summary });
     throw new Error(riskGate.summary);
@@ -5034,6 +5136,7 @@ module.exports = {
   completeOrderIdempotency,
   releaseOrderIdempotency,
   evaluatePreTradeRiskGate,
+  buildManualPositionPreview,
   listContracts,
   getLearningState,
   retrainLearning,
