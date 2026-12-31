@@ -120,6 +120,33 @@ async function main() {
   assert.equal(blockedPreview.ok, false);
   assert.match(blockedPreview.blockers[0], /Portfolio heat cap/);
 
+  const firstFlipBar = Date.parse('2026-12-31T04:30:00.000Z');
+  const firstFlipCheck = trading.confirmDirectionFlip(null, 'BUY_PE:SHARP_REJECTION_PE', firstFlipBar);
+  assert.equal(firstFlipCheck.ready, false);
+  assert.equal(firstFlipCheck.state.confirmations, 1);
+  const sameBarCheck = trading.confirmDirectionFlip(
+    firstFlipCheck.state,
+    'BUY_PE:SHARP_REJECTION_PE',
+    firstFlipBar
+  );
+  assert.equal(sameBarCheck.ready, false);
+  assert.equal(sameBarCheck.reason, 'SAME_BAR');
+  const nextBarCheck = trading.confirmDirectionFlip(
+    sameBarCheck.state,
+    'BUY_PE:SHARP_REJECTION_PE',
+    firstFlipBar + 5 * 60 * 1000
+  );
+  assert.equal(nextBarCheck.ready, true);
+  assert.equal(nextBarCheck.state.confirmations, 2);
+  assert.equal(
+    trading.confirmDirectionFlip(null, 'BUY_CE:ORB_BREAKOUT_CE', firstFlipBar, firstFlipBar).reason,
+    'FLIP_COOLDOWN'
+  );
+  assert.equal(
+    trading.confirmDirectionFlip(null, 'BUY_CE:ORB_BREAKOUT_CE', firstFlipBar + 5 * 60 * 1000, firstFlipBar).reason,
+    'WAITING_FOR_NEXT_BAR'
+  );
+
   const now = new Date().toISOString();
   db.run(
     `INSERT INTO users (id, email, name, password_hash, created_at)
@@ -150,6 +177,33 @@ async function main() {
     ['open-position', 'restart-user', 'old-config', 'NIFTY', 'CE', 22000, 65,
       22000, 100, 105, 75, 145, 105, now, now]
   );
+  db.run('UPDATE positions SET unrealized_pnl = ? WHERE id = ?', [-1200, 'open-position']);
+  db.run(
+    `INSERT INTO positions (
+       id, user_id, config_id, symbol, option_type, strike, quantity,
+       entry_spot, entry_price, current_price, stop_loss_price, target_price,
+       highest_price, status, realized_pnl, opened_at, closed_at, updated_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CLOSED', ?, ?, ?, ?)`,
+    ['closed-position', 'restart-user', 'old-config', 'NIFTY', 'PE', 22000, 65,
+      22000, 100, 95, 75, 145, 100, -300, now, now, now]
+  );
+  db.run(
+    `INSERT INTO trade_events (
+       id, user_id, config_id, mode, event_type, message, payload_json, created_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    ['flip-event', 'restart-user', 'old-config', 'paper', 'FLIP_SWITCH', 'Completed-bar flip', JSON.stringify({
+      directionFlip: { completedBarTimestamp: firstFlipBar },
+    }), now]
+  );
+  assert.equal(trading.getLastDirectionFlipBarTimestamp('old-config'), firstFlipBar);
+
+  const dailyRiskPnl = trading.getDailyRiskPnl('restart-user', 'paper');
+  assert.equal(dailyRiskPnl.realized, -300);
+  assert.equal(dailyRiskPnl.open, -1200);
+  assert.equal(dailyRiskPnl.total, -1500);
+  assert.match(trading.getDailyLossBlockMessage(dailyRiskPnl, 1000), /new entries blocked/);
+  assert.equal(trading.getDailyLossBlockMessage(dailyRiskPnl, 2000), null);
+
   const activation = trading.activateAutomationConfig('restart-user', 'new-config');
   assert.equal(activation.pausedCount, 1);
   assert.equal(db.get('SELECT is_enabled FROM auto_configs WHERE id = ?', ['old-config']).is_enabled, 0);

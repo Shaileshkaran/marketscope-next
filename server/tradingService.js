@@ -27,7 +27,7 @@ const {
   validateRequestedDataSource,
 } = require('./auth');
 const { pythonGate } = require('./concurrency');
-const { calculateBayesianSelector } = require('./bayesianSelector');
+const { calculateBayesianSelector, getCompletedWindow } = require('./bayesianSelector');
 const {
   fivePaisaWsFeed,
   KNOWN_INDEX_SCRIPS,
@@ -41,6 +41,9 @@ let tickInProgress = false;
 let lastSchedulerTickAt = null;
 // Require consecutive matching evaluations before Auto-Switch opens a position (prevents instant single-tick entries)
 const pendingSignalByConfig = new Map();
+const pendingDirectionFlipByConfig = new Map();
+const lastDirectionFlipWaitLogByConfig = new Map();
+const DIRECTION_FLIP_BAR_MS = 5 * 60 * 1000;
 // Prevent rapid WebSocket ticks or concurrent scheduler cycles from double-closing a position or spread group
 const closingPositionIds = new Set();
 const lastLoggedTrailSlByPos = new Map();
@@ -54,8 +57,66 @@ let wsPythonBin = null;
 function clearPendingSignal(configId) {
   if (configId) {
     pendingSignalByConfig.delete(configId);
+    pendingDirectionFlipByConfig.delete(configId);
+    lastDirectionFlipWaitLogByConfig.delete(configId);
     lastFastEvalAtByConfig.delete(configId);
   }
+}
+
+function confirmDirectionFlip(previous, signalKey, completedBarTimestamp, lastFlipBarTimestamp = null) {
+  const barTimestamp = Number(completedBarTimestamp);
+  if (!Number.isFinite(barTimestamp)) {
+    return { ready: false, state: null, advanced: false, reason: 'NO_COMPLETED_BAR' };
+  }
+  const lastFlip = Number(lastFlipBarTimestamp);
+  if (Number.isFinite(lastFlip) && barTimestamp - lastFlip < DIRECTION_FLIP_BAR_MS) {
+    return { ready: false, state: null, advanced: false, reason: 'FLIP_COOLDOWN' };
+  }
+  if (previous?.signalKey === signalKey && barTimestamp === previous.lastBarTimestamp) {
+    return { ready: false, state: previous, advanced: false, reason: 'SAME_BAR' };
+  }
+  if (
+    previous?.signalKey === signalKey
+    && barTimestamp - previous.lastBarTimestamp === DIRECTION_FLIP_BAR_MS
+  ) {
+    const state = {
+      signalKey,
+      firstBarTimestamp: previous.firstBarTimestamp,
+      lastBarTimestamp: barTimestamp,
+      confirmations: previous.confirmations + 1,
+    };
+    return { ready: state.confirmations >= 2, state, advanced: true, reason: 'CONFIRMED' };
+  }
+  return {
+    ready: false,
+    state: {
+      signalKey,
+      firstBarTimestamp: barTimestamp,
+      lastBarTimestamp: barTimestamp,
+      confirmations: 1,
+    },
+    advanced: true,
+    reason: 'WAITING_FOR_NEXT_BAR',
+  };
+}
+
+function getLastDirectionFlipBarTimestamp(configId) {
+  const event = db.get(
+    `SELECT payload_json, created_at FROM trade_events
+     WHERE config_id = ? AND event_type = 'FLIP_SWITCH'
+     ORDER BY created_at DESC LIMIT 1`,
+    [configId]
+  );
+  if (!event) return null;
+  try {
+    const payload = JSON.parse(event.payload_json || '{}');
+    const timestamp = Number(payload?.directionFlip?.completedBarTimestamp);
+    if (Number.isFinite(timestamp)) return timestamp;
+  } catch {
+    // Older event payloads may be missing or malformed; use the event time as a conservative fallback.
+  }
+  const eventTimestamp = Date.parse(event.created_at || '');
+  return Number.isFinite(eventTimestamp) ? eventTimestamp : null;
 }
 
 function formatAutoTraderError(stderr, stdout, code) {
@@ -509,6 +570,32 @@ function getTodayRealizedPnl(userId, mode, configId = null) {
     }
   }
   return total;
+}
+
+function getDailyRiskPnl(userId, mode, configId = null) {
+  const openRow = configId
+    ? db.get(
+      `SELECT COALESCE(SUM(unrealized_pnl), 0) AS total
+       FROM positions WHERE user_id = ? AND mode = ? AND config_id = ? AND status = 'OPEN'`,
+      [userId, mode, configId]
+    )
+    : db.get(
+      `SELECT COALESCE(SUM(unrealized_pnl), 0) AS total
+       FROM positions WHERE user_id = ? AND mode = ? AND status = 'OPEN'`,
+      [userId, mode]
+    );
+  const realized = getTodayRealizedPnl(userId, mode, configId);
+  const open = Number(openRow?.total || 0);
+  return { realized, open, total: round2(realized + open) };
+}
+
+function getDailyLossBlockMessage(dailyPnl, maxDailyLoss) {
+  const limit = Math.abs(Number(maxDailyLoss || 0));
+  if (Number(dailyPnl?.total || 0) > -limit) return null;
+  if (dailyPnl?.includeOpen === false) {
+    return `Risk block: daily loss limit reached (realized ₹${Number(dailyPnl.realized || 0).toFixed(2)} <= -₹${limit.toFixed(2)}).`;
+  }
+  return `Risk block: daily loss limit reached including open P&L (realized ₹${Number(dailyPnl?.realized || 0).toFixed(2)} + open ₹${Number(dailyPnl?.open || 0).toFixed(2)} = ₹${Number(dailyPnl?.total || 0).toFixed(2)} <= -₹${limit.toFixed(2)}); new entries blocked.`;
 }
 
 function isVerified5PaisaOrderId(orderId) {
@@ -1065,7 +1152,7 @@ function getDashboardState(userId, mode = 'paper', { pnlScope = 'today' } = {}) 
         [userId, cleanMode]
       ).reverse());
   const events = db.all(
-    `SELECT id, config_id, position_id, mode, event_type, message, created_at
+    `SELECT id, config_id, position_id, mode, event_type, message, payload_json, created_at
      FROM trade_events
      WHERE user_id = ? AND (mode = ? OR event_type = 'CRED_UPDATE')
      ORDER BY created_at DESC
@@ -2060,12 +2147,17 @@ async function openPosition(pythonBin, { userId, configId = null, mode = 'paper'
     throw new Error(msg);
   }
 
-  const todayRealized = getTodayRealizedPnl(userId, cleanMode, scopeConfigId);
-  if (todayRealized <= -Math.abs(Number(cfg.max_daily_loss))) {
-    const msg = `Risk block: daily loss limit reached (₹${todayRealized.toFixed(2)} <= -₹${Number(cfg.max_daily_loss).toFixed(2)}).`;
+  const dailyRiskPnl = getDailyRiskPnl(userId, cleanMode, scopeConfigId);
+  const dailyLossCheck = customTs
+    ? { realized: dailyRiskPnl.realized, open: 0, total: dailyRiskPnl.realized, includeOpen: false }
+    : dailyRiskPnl;
+  const dailyLossBlock = getDailyLossBlockMessage(dailyLossCheck, cfg.max_daily_loss);
+  if (dailyLossBlock) {
+    const msg = dailyLossBlock;
     logTradeEvent(userId, { configId: cfg.id, mode: cleanMode, eventType: 'RISK_BLOCK', message: msg });
     throw new Error(msg);
   }
+  const todayRealized = dailyRiskPnl.realized;
   const maxDailyProfitGoal = Number(cfg.max_daily_profit || 0);
   if (maxDailyProfitGoal > 0 && todayRealized >= maxDailyProfitGoal) {
     const msg = `Daily profit goal reached (₹${todayRealized.toFixed(2)} >= ₹${maxDailyProfitGoal.toFixed(2)}); pausing new ${cleanMode} entries.`;
@@ -2318,7 +2410,18 @@ async function openPosition(pythonBin, { userId, configId = null, mode = 'paper'
   return db.get('SELECT * FROM positions WHERE id = ?', [posId]);
 }
 
-async function closePosition(pythonBin, { userId, positionId, exitPriceOverride = null, exitSpotOverride = null, reason = 'Manual close', eventType = 'CLOSE', customTs = null, _lockHeld = false }) {
+async function closePosition(pythonBin, {
+  userId,
+  positionId,
+  exitPriceOverride = null,
+  exitSpotOverride = null,
+  reason = 'Manual close',
+  eventType = 'CLOSE',
+  customTs = null,
+  eventPayload = null,
+  exitDiagnostics = null,
+  _lockHeld = false,
+}) {
   if (!_lockHeld) {
     if (closingPositionIds.has(positionId)) {
       throw new Error('Position close already in progress.');
@@ -2419,12 +2522,46 @@ async function closePosition(pythonBin, { userId, positionId, exitPriceOverride 
       ]
     );
 
+    const executionDiagnostics = exitDiagnostics ? {
+      ...exitDiagnostics,
+      referencePrice: refPrice,
+      fillPrice: exitPrice,
+      fillDelta: round2(exitPrice - refPrice),
+      totalFees,
+      orderId: orderRes.order_id || null,
+      orderStatus: orderRes.status || 'UNKNOWN',
+    } : null;
+    const payload = {
+      ...(eventPayload && typeof eventPayload === 'object' ? eventPayload : {}),
+      ...(executionDiagnostics ? { exitDiagnostics: executionDiagnostics } : {}),
+    };
+    const bidText = Number(executionDiagnostics?.bid) > 0
+      ? `₹${Number(executionDiagnostics.bid).toFixed(2)}`
+      : 'n/a';
+    const askText = Number(executionDiagnostics?.ask) > 0
+      ? `₹${Number(executionDiagnostics.ask).toFixed(2)}`
+      : 'n/a';
+    const executableQuoteText = Number(executionDiagnostics?.executableCloseQuote) > 0
+      ? `₹${Number(executionDiagnostics.executableCloseQuote).toFixed(2)}`
+      : 'n/a';
+    const executableGiveback = executionDiagnostics?.executablePnlGivebackPct;
+    const executableGivebackText = executableGiveback !== null
+      && executableGiveback !== undefined
+      && Number.isFinite(Number(executableGiveback))
+      ? `, executable giveback ${Number(executionDiagnostics.executablePnlGivebackPct).toFixed(1)}%`
+      : '';
+    const diagnosticSummary = executionDiagnostics
+      ? ` | Trigger ₹${Number(executionDiagnostics.markLtp || refPrice).toFixed(2)}`
+        + ` (bid ${bidText}, ask ${askText}, exit quote ${executableQuoteText}, server age ${executionDiagnostics.quoteAgeMs ?? 'n/a'}ms${executableGivebackText})`
+        + ` → fill ₹${exitPrice.toFixed(2)} (Δ ₹${executionDiagnostics.fillDelta.toFixed(2)})`
+      : '';
     logTradeEvent(userId, {
       configId: pos.config_id,
       positionId: pos.id,
       mode: pos.mode,
       eventType,
-      message: `Closed ${pos.mode.toUpperCase()} (${orderRes.broker || closeBroker}) ${isShort ? '[SHORT] ' : ''}${pos.contract_symbol} @ ₹${exitPrice.toFixed(2)} | PnL ${realizedPnl >= 0 ? '+' : ''}₹${realizedPnl.toFixed(2)} | MFE ${mfePct >= 0 ? '+' : ''}${mfePct}% / MAE ${maePct}% (${reason})`,
+      message: `Closed ${pos.mode.toUpperCase()} (${orderRes.broker || closeBroker}) ${isShort ? '[SHORT] ' : ''}${pos.contract_symbol} @ ₹${exitPrice.toFixed(2)} | PnL ${realizedPnl >= 0 ? '+' : ''}₹${realizedPnl.toFixed(2)} | MFE ${mfePct >= 0 ? '+' : ''}${mfePct}% / MAE ${maePct}%${diagnosticSummary} (${reason})`,
+      payload: Object.keys(payload).length ? payload : null,
     });
 
     recordPnlSnapshot(userId, pos.mode, `CLOSE ${pos.contract_symbol} (${realizedPnl >= 0 ? '+' : ''}₹${realizedPnl.toFixed(0)})`, now);
@@ -2490,12 +2627,17 @@ async function openSpreadPosition(pythonBin, { userId, configId = null, mode = '
     throw new Error(msg);
   }
 
-  const todayRealized = getTodayRealizedPnl(userId, cleanMode, scopeConfigId);
-  if (todayRealized <= -Math.abs(Number(cfg.max_daily_loss))) {
-    const msg = `Risk block: daily loss limit reached (₹${todayRealized.toFixed(2)} <= -₹${Number(cfg.max_daily_loss).toFixed(2)}).`;
+  const dailyRiskPnl = getDailyRiskPnl(userId, cleanMode, scopeConfigId);
+  const dailyLossCheck = customTs
+    ? { realized: dailyRiskPnl.realized, open: 0, total: dailyRiskPnl.realized, includeOpen: false }
+    : dailyRiskPnl;
+  const dailyLossBlock = getDailyLossBlockMessage(dailyLossCheck, cfg.max_daily_loss);
+  if (dailyLossBlock) {
+    const msg = dailyLossBlock;
     logTradeEvent(userId, { configId: cfg.id, mode: cleanMode, eventType: 'RISK_BLOCK', message: msg });
     throw new Error(msg);
   }
+  const todayRealized = dailyRiskPnl.realized;
   const maxDailyProfitGoal = Number(cfg.max_daily_profit || 0);
   if (maxDailyProfitGoal > 0 && todayRealized >= maxDailyProfitGoal) {
     const msg = `Daily profit goal reached (₹${todayRealized.toFixed(2)} >= ₹${maxDailyProfitGoal.toFixed(2)}); pausing new ${cleanMode} spread entries.`;
@@ -3043,7 +3185,17 @@ async function evaluateSpreadGroupExits(pythonBin, spreadGroupId, { baseSpot = n
   return { action: 'HOLD', combinedPnl, targetProfitRs, slLossRs };
 }
 
-async function applyPositionPriceUpdateAndCheckExits(pythonBin, pos, cfg, { ltp, baseSpot, now, customTs = null, source = 'mtm' }) {
+async function applyPositionPriceUpdateAndCheckExits(pythonBin, pos, cfg, {
+  ltp,
+  bid = null,
+  ask = null,
+  quoteReceivedAt = null,
+  quoteTickTimestamp = null,
+  baseSpot,
+  now,
+  customTs = null,
+  source = 'mtm',
+}) {
   if (!pos || pos.status !== 'OPEN') return { closedPos: null, updatedPos: null };
   if (closingPositionIds.has(pos.id)) return { closedPos: null, updatedPos: null };
   const liveRow = db.get(`SELECT status FROM positions WHERE id = ?`, [pos.id]);
@@ -3052,6 +3204,11 @@ async function applyPositionPriceUpdateAndCheckExits(pythonBin, pos, cfg, { ltp,
   const userId = pos.user_id;
   const mode = pos.mode;
   const isShort = String(pos.side || 'BUY').toUpperCase() === 'SELL';
+  const parsedQuoteTime = Date.parse(quoteReceivedAt || '');
+  const quoteAgeMs = Number.isFinite(parsedQuoteTime)
+    ? Math.max(0, Date.now() - parsedQuoteTime)
+    : null;
+  const executableCloseQuote = Number(isShort ? ask : bid);
   const entryPx = Number(pos.entry_price);
   const prevHighest = Number(pos.highest_price || entryPx);
   const highest = Math.max(prevHighest, ltp);
@@ -3171,6 +3328,12 @@ async function applyPositionPriceUpdateAndCheckExits(pythonBin, pos, cfg, { ltp,
   const heldSec = (Date.parse(now) - Date.parse(pos.opened_at)) / 1000;
   const pnlDropLimitPct = cfg ? (activeProf.active ? activeProf.pnl_drop_exit_pct : Number(cfg.pnl_drop_exit_pct ?? 15)) : 0;
   const pnlDropPct = (peakPnl > 0) ? ((peakPnl - unrealized) / peakPnl) * 100 : 0;
+  const executableUnrealizedPnl = Number.isFinite(executableCloseQuote) && executableCloseQuote > 0
+    ? round2(((isShort ? entryPx - executableCloseQuote : executableCloseQuote - entryPx) * Number(pos.quantity)) - Number(pos.fees || 0))
+    : null;
+  const executablePnlDropPct = peakPnl > 0 && executableUnrealizedPnl !== null
+    ? round2(((peakPnl - executableUnrealizedPnl) / peakPnl) * 100)
+    : null;
   const pnlDropTriggered = (
     !runnerActive
     && pnlDropLimitPct > 0
@@ -3249,6 +3412,27 @@ async function applyPositionPriceUpdateAndCheckExits(pythonBin, pos, cfg, { ltp,
       reason: exitSpec.reason,
       eventType: exitSpec.eventType,
       customTs: now,
+      exitDiagnostics: {
+        marketDataSource: source,
+        triggeredAt: new Date().toISOString(),
+        quoteReceivedAt,
+        quoteTickTimestamp,
+        quoteAgeMs,
+        spot: baseSpot,
+        markLtp: ltp,
+        bid,
+        ask,
+        executableCloseQuote: Number.isFinite(executableCloseQuote) && executableCloseQuote > 0
+          ? executableCloseQuote
+          : null,
+        unrealizedPnlAtTrigger: unrealized,
+        executableUnrealizedPnlAtTrigger: executableUnrealizedPnl,
+        executablePnlGivebackPct: executablePnlDropPct,
+        peakPnlAtTrigger: peakPnl,
+        pnlGivebackPct: round2(pnlDropPct),
+        pnlGivebackLimitPct: pnlDropLimitPct,
+        exitReasonType: exitSpec.eventType,
+      },
       _lockHeld: true,
     });
     lastLoggedTrailSlByPos.delete(pos.id);
@@ -3668,6 +3852,7 @@ async function evaluateAndMaybeEnterConfig(pythonBin, cfg, { overrideSpot = null
     overrideSpot,
     liveSpot,
     requireEnabled: true,
+    includeIntradayBars: true,
   });
   if (sig._abortedByPause) {
     return { action: 'PAUSED', sig };
@@ -3675,6 +3860,8 @@ async function evaluateAndMaybeEnterConfig(pythonBin, cfg, { overrideSpot = null
   const isSpreadAction = ['SELL_CALL_SPREAD', 'SELL_PUT_SPREAD', 'SELL_IRON_CONDOR'].includes(sig.action);
   if (sig.action !== 'BUY_CE' && sig.action !== 'BUY_PE' && !isSpreadAction) {
     pendingSignalByConfig.delete(cfg.id);
+    pendingDirectionFlipByConfig.delete(cfg.id);
+    lastDirectionFlipWaitLogByConfig.delete(cfg.id);
     // Protective reversal exit for one-sided strategies (e.g. BREAKOUT_BUY_CE exiting CE on FAILED_BREAKOUT_PE)
     // or regime-blocked flips: closes the invalidated open side without opening the opposite side.
     const protSide = sig.protective_exit_side === 'CE' || sig.protective_exit_side === 'PE'
@@ -3842,6 +4029,8 @@ async function evaluateAndMaybeEnterConfig(pythonBin, cfg, { overrideSpot = null
   const sameSide = openPositions.find((p) => p.option_type === optSide);
   if (sameSide) {
     pendingSignalByConfig.delete(cfg.id);
+    pendingDirectionFlipByConfig.delete(cfg.id);
+    lastDirectionFlipWaitLogByConfig.delete(cfg.id);
     return { action: 'ALREADY_OPEN', sig };
   }
 
@@ -3856,6 +4045,8 @@ async function evaluateAndMaybeEnterConfig(pythonBin, cfg, { overrideSpot = null
     const elapsedMin = (Date.now() - Date.parse(lastExit.closed_at)) / 60000;
     if (elapsedMin < Number(cfg.cooldown_minutes)) {
       pendingSignalByConfig.delete(cfg.id);
+      pendingDirectionFlipByConfig.delete(cfg.id);
+      lastDirectionFlipWaitLogByConfig.delete(cfg.id);
       return { action: 'COOLDOWN', remainingMin: Math.max(0.1, Number(cfg.cooldown_minutes) - elapsedMin), sig };
     }
   }
@@ -3956,10 +4147,62 @@ async function evaluateAndMaybeEnterConfig(pythonBin, cfg, { overrideSpot = null
 
   // Direction-flip switching inspired by option_trader_v1.py
   if (opposing.length > 0) {
-    if (!cfg.enable_direction_flip) return { action: 'FLIP_DISABLED', sig };
+    if (!cfg.enable_direction_flip) {
+      pendingDirectionFlipByConfig.delete(cfg.id);
+      lastDirectionFlipWaitLogByConfig.delete(cfg.id);
+      return { action: 'FLIP_DISABLED', sig };
+    }
+    const completedWindow = getCompletedWindow(sig.intraday_bars);
+    const completedBarTimestamp = completedWindow.length
+      ? completedWindow[completedWindow.length - 1].timestamp
+      : null;
+    const signalKey = `${sig.action}:${sig.signal_kind || sig.direction || ''}`;
+    const confirmation = confirmDirectionFlip(
+      pendingDirectionFlipByConfig.get(cfg.id),
+      signalKey,
+      completedBarTimestamp,
+      getLastDirectionFlipBarTimestamp(cfg.id)
+    );
+    if (!confirmation.ready) {
+      if (confirmation.state) pendingDirectionFlipByConfig.set(cfg.id, confirmation.state);
+      else pendingDirectionFlipByConfig.delete(cfg.id);
+
+      const waitKey = `${signalKey}:${confirmation.reason}:${completedBarTimestamp ?? 'none'}`;
+      if (lastDirectionFlipWaitLogByConfig.get(cfg.id) !== waitKey) {
+        lastDirectionFlipWaitLogByConfig.set(cfg.id, waitKey);
+        const detail = confirmation.reason === 'FLIP_COOLDOWN'
+          ? 'One full completed 5m bar must pass after the previous flip.'
+          : (confirmation.reason === 'NO_COMPLETED_BAR'
+            ? 'A continuous window of six completed 5m bars is not available.'
+            : `${confirmation.state?.confirmations || 0}/2 completed 5m bars confirm the signal.`);
+        logTradeEvent(cfg.user_id, {
+          configId: cfg.id,
+          mode: cfg.mode,
+          eventType: 'FLIP_CONFIRM_WAIT',
+          message: `${fromWsTick ? '[WS] ' : ''}Holding direction flip to ${optSide}: ${detail}`,
+          payload: {
+            signalKey,
+            reason: confirmation.reason,
+            completedBarTimestamp,
+            lastFlipBarTimestamp: getLastDirectionFlipBarTimestamp(cfg.id),
+          },
+        });
+      }
+      return { action: 'FLIP_CONFIRM_WAIT', reason: confirmation.reason, sig };
+    }
+
+    pendingDirectionFlipByConfig.delete(cfg.id);
+    lastDirectionFlipWaitLogByConfig.delete(cfg.id);
     const minHoldSec = Number(cfg.min_hold_sec ?? 45);
     const allHeldLongEnough = opposing.every((p) => (Date.now() - Date.parse(p.opened_at)) / 1000 >= minHoldSec);
     if (!allHeldLongEnough) return { action: 'MIN_HOLD_WAIT', sig };
+    const flipEventPayload = {
+      directionFlip: {
+        signalKey,
+        completedBarTimestamp,
+        confirmations: confirmation.state.confirmations,
+      },
+    };
     for (const opp of opposing) {
       if (closingPositionIds.has(opp.id)) continue;
       await closePosition(pythonBin, {
@@ -3968,6 +4211,7 @@ async function evaluateAndMaybeEnterConfig(pythonBin, cfg, { overrideSpot = null
         exitSpotOverride: sig.spot,
         reason: `${fromWsTick ? '[WS] ' : ''}SWITCH_TO_${optSide} (${sig.signal_kind || sig.direction})`,
         eventType: 'FLIP_SWITCH',
+        eventPayload: flipEventPayload,
       });
     }
   }
@@ -4035,6 +4279,10 @@ async function handleLiveTick(pythonBin, tick) {
       try {
         await applyPositionPriceUpdateAndCheckExits(pythonBin, pos, cfg, {
           ltp: tick.ltp,
+          bid: tick.bid,
+          ask: tick.ask,
+          quoteReceivedAt: tick.receivedAt,
+          quoteTickTimestamp: tick.tickDt,
           baseSpot,
           now: tick.receivedAt || new Date().toISOString(),
           source: 'ws',
@@ -4077,6 +4325,10 @@ async function handleLiveTick(pythonBin, tick) {
         try {
           await applyPositionPriceUpdateAndCheckExits(pythonBin, pos, cfg, {
             ltp: exitLtp,
+            bid: optTick?.bid ?? null,
+            ask: optTick?.ask ?? null,
+            quoteReceivedAt: optTick?.receivedAt ?? null,
+            quoteTickTimestamp: optTick?.tickDt ?? null,
             baseSpot: tick.ltp,
             now: nowIso,
             source: 'ws',
@@ -5201,6 +5453,10 @@ module.exports = {
   completeOrderIdempotency,
   releaseOrderIdempotency,
   evaluatePreTradeRiskGate,
+  getDailyRiskPnl,
+  getDailyLossBlockMessage,
+  confirmDirectionFlip,
+  getLastDirectionFlipBarTimestamp,
   buildManualPositionPreview,
   listContracts,
   getLearningState,
