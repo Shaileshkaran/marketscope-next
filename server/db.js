@@ -157,6 +157,8 @@ CREATE TABLE IF NOT EXISTS auto_configs (
   auto_retrain_hours INTEGER NOT NULL DEFAULT 24,
   auto_apply_learning INTEGER NOT NULL DEFAULT 0,
   use_dual_profile_routing INTEGER NOT NULL DEFAULT 0,
+  use_microstructure_gate INTEGER NOT NULL DEFAULT 0,
+  microstructure_mode TEXT NOT NULL DEFAULT 'shadow',
   learned_profiles_json TEXT,
   param_history_json TEXT,
   last_eod_learning_date TEXT,
@@ -479,6 +481,8 @@ function migrateSchema(dbInstance) {
     ['max_portfolio_heat_pct', 'REAL NOT NULL DEFAULT 0.0'],
     ['max_drawdown_pct', 'REAL NOT NULL DEFAULT 0.0'],
     ['execution_broker', "TEXT NOT NULL DEFAULT '5paisa'"],
+    ['use_microstructure_gate', 'INTEGER NOT NULL DEFAULT 0'],
+    ['microstructure_mode', "TEXT NOT NULL DEFAULT 'shadow'"],
   ];
   for (const [col, defSql] of additions) {
     if (!existingCols.has(col)) {

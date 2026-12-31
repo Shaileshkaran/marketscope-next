@@ -926,6 +926,18 @@ app.get('/api/auto/bayesian-selector', requireAuth, tradeLimiter, async (req, re
   }
 });
 
+app.get('/api/auto/microstructure', requireAuth, (req, res) => {
+  try {
+    const symbol = typeof req.query.symbol === 'string' && req.query.symbol.trim()
+      ? sanitizeSymbol(req.query.symbol)
+      : null;
+    const token = req.query.token ? Number(req.query.token) : null;
+    res.json(trading.getMicrostructureStatus({ symbol, token }));
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message || 'Could not read live microstructure status.' });
+  }
+});
+
 app.get('/api/auto/contracts', requireAuth, async (req, res) => {
   try {
     const symbol = sanitizeSymbol(req.query.symbol || '^NSEI');
@@ -978,6 +990,7 @@ app.post('/api/auto/config', requireAuth, tradeLimiter, (req, res) => {
            use_regime_filter = ?, use_meta_labeling = ?, meta_min_prob = ?,
            use_triple_barrier = ?, tb_horizon_bars = ?, use_vol_sizing = ?, risk_per_trade_pct = ?,
            use_self_learning = ?, auto_retrain_hours = ?, auto_apply_learning = ?, use_dual_profile_routing = ?,
+           use_microstructure_gate = ?, microstructure_mode = ?,
            spread_wing_width_pts = ?, spread_short_delta = ?, spread_profit_target_pct = ?, spread_sl_credit_mult = ?,
            max_open_positions = ?, max_daily_loss = ?, max_daily_profit = ?,
            max_consecutive_losses = ?, max_portfolio_heat_pct = ?, max_drawdown_pct = ?, cooldown_minutes = ?,
@@ -994,6 +1007,7 @@ app.post('/api/auto/config', requireAuth, tradeLimiter, (req, res) => {
         clean.use_regime_filter, clean.use_meta_labeling, clean.meta_min_prob,
         clean.use_triple_barrier, clean.tb_horizon_bars, clean.use_vol_sizing, clean.risk_per_trade_pct,
         clean.use_self_learning, clean.auto_retrain_hours, clean.auto_apply_learning, clean.use_dual_profile_routing,
+        clean.use_microstructure_gate, clean.microstructure_mode,
         clean.spread_wing_width_pts, clean.spread_short_delta, clean.spread_profit_target_pct, clean.spread_sl_credit_mult,
         clean.max_open_positions, clean.max_daily_loss, clean.max_daily_profit,
         clean.max_consecutive_losses, clean.max_portfolio_heat_pct, clean.max_drawdown_pct, clean.cooldown_minutes,
