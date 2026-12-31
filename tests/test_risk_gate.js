@@ -63,6 +63,43 @@ async function main() {
   assert.equal(blocked.checks[0].check, 'portfolio_heat');
   assert.match(blocked.summary, /Portfolio heat cap/);
 
+  const now = new Date().toISOString();
+  db.run(
+    `INSERT INTO users (id, email, name, password_hash, created_at)
+     VALUES (?, ?, ?, ?, ?)`,
+    ['restart-user', 'restart@example.test', 'Restart Test', 'not-used', now]
+  );
+  db.run(
+    `INSERT INTO auto_configs (id, user_id, name, mode, is_enabled, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    ['old-config', 'restart-user', 'Old strategy', 'paper', 1, now, now]
+  );
+  db.run(
+    `INSERT INTO auto_configs (id, user_id, name, mode, is_enabled, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    ['new-config', 'restart-user', 'Selected strategy', 'paper', 0, now, now]
+  );
+  db.run(
+    `INSERT INTO auto_configs (id, user_id, name, mode, is_enabled, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    ['live-config', 'restart-user', 'Live strategy', 'live', 1, now, now]
+  );
+  db.run(
+    `INSERT INTO positions (
+       id, user_id, config_id, symbol, option_type, strike, quantity,
+       entry_spot, entry_price, current_price, stop_loss_price, target_price,
+       highest_price, opened_at, updated_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ['open-position', 'restart-user', 'old-config', 'NIFTY', 'CE', 22000, 65,
+      22000, 100, 105, 75, 145, 105, now, now]
+  );
+  const activation = trading.activateAutomationConfig('restart-user', 'new-config');
+  assert.equal(activation.pausedCount, 1);
+  assert.equal(db.get('SELECT is_enabled FROM auto_configs WHERE id = ?', ['old-config']).is_enabled, 0);
+  assert.equal(db.get('SELECT is_enabled FROM auto_configs WHERE id = ?', ['new-config']).is_enabled, 1);
+  assert.equal(db.get('SELECT is_enabled FROM auto_configs WHERE id = ?', ['live-config']).is_enabled, 1);
+  assert.equal(db.get('SELECT status FROM positions WHERE id = ?', ['open-position']).status, 'OPEN');
+
   const pythonBin = process.platform === 'win32'
     ? path.join(__dirname, '..', '.venv', 'Scripts', 'python.exe')
     : 'python3';

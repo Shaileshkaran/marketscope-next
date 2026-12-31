@@ -1024,21 +1024,33 @@ app.post('/api/auto/toggle', requireAuth, tradeLimiter, (req, res) => {
     return res.status(400).json({ error: 'Kill switch is active. Reset it before resuming automation.' });
   }
 
-  db.run(
-    'UPDATE auto_configs SET is_enabled = ?, kill_switch = ?, last_signal = NULL, last_run_at = NULL, tested_resistance = 0, updated_at = ? WHERE id = ?',
-    [enabled ? 1 : 0, nextKill, new Date().toISOString(), cfg.id]
-  );
-  if (typeof trading.clearPendingSignal === 'function') {
-    trading.clearPendingSignal(cfg.id);
+  let updatedConfig;
+  let pausedCount = 0;
+  if (enabled) {
+    const activation = trading.activateAutomationConfig(req.user.id, cfg.id, { resetKill });
+    if (!activation) return res.status(404).json({ error: 'Strategy config not found.' });
+    updatedConfig = activation.config;
+    pausedCount = activation.pausedCount;
+  } else {
+    db.run(
+      'UPDATE auto_configs SET is_enabled = 0, kill_switch = ?, last_signal = NULL, last_run_at = NULL, tested_resistance = 0, updated_at = ? WHERE id = ?',
+      [nextKill, new Date().toISOString(), cfg.id]
+    );
+    if (typeof trading.clearPendingSignal === 'function') {
+      trading.clearPendingSignal(cfg.id);
+    }
+    trading.syncWsSubscriptions();
+    updatedConfig = trading.formatConfig(db.get('SELECT * FROM auto_configs WHERE id = ?', [cfg.id]));
   }
-  trading.syncWsSubscriptions();
   trading.logTradeEvent(req.user.id, {
     configId: cfg.id,
     mode: cfg.mode,
     eventType: 'SIGNAL',
-    message: enabled ? `Automation STARTED (${cfg.mode.toUpperCase()} · ${cfg.symbol} · ${cfg.option_type}).` : 'Automation PAUSED by user.',
+    message: enabled
+      ? `Automation STARTED (${cfg.mode.toUpperCase()} · ${cfg.symbol} · ${cfg.option_type}).${pausedCount ? ` Paused ${pausedCount} previous same-mode watcher(s); open positions remain open and monitored.` : ''}`
+      : 'Automation PAUSED by user; open positions remain open and monitored.',
   });
-  res.json({ ok: true, config: trading.formatConfig(db.get('SELECT * FROM auto_configs WHERE id = ?', [cfg.id])) });
+  res.json({ ok: true, config: updatedConfig, pausedCount });
 });
 
 app.post('/api/auto/stop-all', requireAuth, tradeLimiter, (req, res) => {

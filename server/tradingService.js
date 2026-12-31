@@ -3286,6 +3286,46 @@ function stopAllWatchers(userId) {
   };
 }
 
+function activateAutomationConfig(userId, configId, { resetKill = false } = {}) {
+  const cfg = db.get(
+    'SELECT * FROM auto_configs WHERE id = ? AND user_id = ?',
+    [configId, userId]
+  );
+  if (!cfg) return null;
+  if (cfg.kill_switch && !resetKill) {
+    throw new Error('Kill switch is active. Reset it before resuming automation.');
+  }
+
+  const now = new Date().toISOString();
+  const previous = db.all(
+    `SELECT id FROM auto_configs
+     WHERE user_id = ? AND mode = ? AND arena_tag IS NULL AND is_enabled = 1 AND id != ?`,
+    [userId, cfg.mode, cfg.id]
+  );
+  db.transaction(() => {
+    db.run(
+      `UPDATE auto_configs
+       SET is_enabled = 0, last_signal = NULL, last_run_at = NULL, tested_resistance = 0, updated_at = ?
+       WHERE user_id = ? AND mode = ? AND arena_tag IS NULL AND is_enabled = 1 AND id != ?`,
+      [now, userId, cfg.mode, cfg.id]
+    );
+    db.run(
+      `UPDATE auto_configs
+       SET is_enabled = 1, kill_switch = 0, last_signal = NULL, last_run_at = NULL,
+           tested_resistance = 0, updated_at = ?
+       WHERE id = ? AND user_id = ?`,
+      [now, cfg.id, userId]
+    );
+  });
+  previous.forEach((row) => clearPendingSignal(row.id));
+  clearPendingSignal(cfg.id);
+  syncWsSubscriptions();
+  return {
+    config: formatConfig(db.get('SELECT * FROM auto_configs WHERE id = ?', [cfg.id])),
+    pausedCount: previous.length,
+  };
+}
+
 function pauseAllWatchersOnBoot() {
   const now = new Date().toISOString();
   const enabledRows = db.all(
@@ -5021,6 +5061,7 @@ module.exports = {
   runSchedulerCycle,
   clearPendingSignal,
   stopAllWatchers,
+  activateAutomationConfig,
   pauseAllWatchersOnBoot,
   startScheduler,
   stopScheduler,
