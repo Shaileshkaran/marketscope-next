@@ -90,7 +90,7 @@ Unzip `marketscope-next.zip` into a local folder (e.g., `C:\MarketScope\MarketSc
    - Installs Node.js dependencies (`express`)
    - Copies `.env.example` → `.env` if missing
 2. *(Optional, for live 5paisa data)* Edit `.env` in Notepad and add your credentials (see [5paisa Setup](#connecting-your-5paisa-account-read-only)).
-3. Double-click **`start_windows.bat`** — starts the server and opens `http://localhost:3050` in your browser.
+3. Double-click **`start_windows.bat`** — starts the server and opens `http://localhost:3050` in your browser. Keep the console window open while using MarketScope; press **Ctrl+C** to stop the server, then press a key to close the window.
 
 #### macOS / Linux
 ```bash
