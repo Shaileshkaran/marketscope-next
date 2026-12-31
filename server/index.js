@@ -8,6 +8,7 @@ const { spawn } = require('child_process');
 const { CONFIG, getPublicPlans, getPlan } = require('./config');
 const db = require('./db');
 const nseCalendar = require('./nseCalendar');
+const { tickRecorder } = require('./tickRecorder');
 const { pythonGate, analyzeCache, newsCache } = require('./concurrency');
 const {
   hashPassword,
@@ -1002,8 +1003,9 @@ app.post('/api/auto/config', requireAuth, tradeLimiter, (req, res) => {
     );
 
     const updated = db.get('SELECT * FROM auto_configs WHERE id = ?', [existing.id]);
+    const tickRecStatus = tickRecorder.markSourceSelected(clean.data_source);
     trading.syncWsSubscriptions();
-    res.json({ ok: true, config: trading.formatConfig(updated) });
+    res.json({ ok: true, config: trading.formatConfig(updated), tickRecorder: tickRecStatus });
   } catch (err) {
     res.status(400).json({ ok: false, error: err.message });
   }
@@ -1771,6 +1773,128 @@ app.post('/api/labs/intraday-vol/train', requireAuth, tradeLimiter, async (req, 
 });
 
 // ============================================================
+// Tick Recorder & Quantitative Tick Analysis Routes
+// ============================================================
+
+const TICK_ANALYSIS_CLI = path.join(CONFIG.rootDir, 'engine', 'tick_analysis', 'cli.py');
+
+function runTickAnalysisPython(payload, timeoutMs = 25000) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(PYTHON_BIN || 'python3', [TICK_ANALYSIS_CLI], {
+      cwd: CONFIG.rootDir,
+      env: { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' },
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    const timer = setTimeout(() => {
+      try { child.kill('SIGKILL'); } catch { /* ignore */ }
+      reject(new Error('Tick analysis timed out. Try a shorter time range or coarser resample interval.'));
+    }, timeoutMs);
+    child.stdout.on('data', (c) => { stdout += c.toString('utf8'); });
+    child.stderr.on('data', (c) => { stderr += c.toString('utf8'); });
+    child.on('error', (err) => { clearTimeout(timer); reject(err); });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      if (stdout.trim()) {
+        try {
+          const parsed = JSON.parse(stdout);
+          if (code !== 0 && parsed.error) return reject(new Error(parsed.error));
+          return resolve(parsed);
+        } catch (err) {
+          return reject(new Error(`Invalid tick analysis output: ${err.message}`));
+        }
+      }
+      return reject(new Error(stderr.trim() || `tick_analysis exited with code ${code}`));
+    });
+    child.stdin.write(JSON.stringify(payload || {}));
+    child.stdin.end();
+  });
+}
+
+app.get('/api/ticks/status', requireAuth, async (_req, res) => {
+  await tickRecorder.flush();
+  res.json({
+    ok: true,
+    recorder: tickRecorder.getStatus(),
+    files: tickRecorder.listFiles(120),
+  });
+});
+
+app.post('/api/ticks/toggle', requireAuth, async (req, res) => {
+  try {
+    const enabled = Boolean(req.body?.enabled);
+    if (req.body?.dedupe !== undefined) tickRecorder.dedupe = Boolean(req.body.dedupe);
+    const status = enabled
+      ? tickRecorder.start({ auto: false, reason: 'manual' })
+      : await tickRecorder.stop();
+    res.json({ ok: true, recorder: status, files: tickRecorder.listFiles(120) });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/ticks/sample', requireAuth, async (req, res) => {
+  try {
+    const symbol = String(req.body?.symbol || 'NSEI_DEMO').slice(0, 32);
+    const ticks = Number(req.body?.ticks || 420);
+    const created = await tickRecorder.generateSampleFile({ symbol, ticks });
+    res.json({ ok: true, created, files: tickRecorder.listFiles(120) });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.get('/api/ticks/download', requireAuth, async (req, res) => {
+  try {
+    await tickRecorder.flush();
+    const { resolved, file } = tickRecorder.resolveSafeTickPath(req.query.date, req.query.file);
+    const format = String(req.query.format || 'csv').toLowerCase();
+    if (format === 'jsonl') {
+      const content = await fs.promises.readFile(resolved, 'utf8');
+      const lines = content.split(/\r?\n/).filter(Boolean);
+      const headers = (lines.shift() || '').split(',');
+      res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="${file.replace(/\.csv$/i, '.jsonl')}"`);
+      for (const line of lines) {
+        const cols = line.split(',');
+        const obj = {};
+        headers.forEach((h, i) => { obj[h] = cols[i] ?? ''; });
+        res.write(`${JSON.stringify(obj)}\n`);
+      }
+      return res.end();
+    }
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${file}"`);
+    return fs.createReadStream(resolved).pipe(res);
+  } catch (err) {
+    return res.status(404).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/ticks/analyze', requireAuth, async (req, res) => {
+  try {
+    await tickRecorder.flush();
+    const body = req.body || {};
+    const { resolved, date, file } = tickRecorder.resolveSafeTickPath(body.date, body.file);
+    const result = await pythonGate.run(() => runTickAnalysisPython({
+      file_path: resolved,
+      last_minutes: body.lastMinutes ?? body.last_minutes ?? null,
+      start_time_ist: body.startTimeIst || body.start_time_ist || null,
+      end_time_ist: body.endTimeIst || body.end_time_ist || null,
+      resample: body.resample || 'raw',
+      mcmc_draws: body.mcmcDraws ?? 1200,
+      mcmc_burn_in: body.mcmcBurnIn ?? 300,
+      forecast_steps: body.forecastSteps ?? 10,
+      seed: body.seed ?? 42,
+    }));
+    return res.json({ ...result, file, date });
+  } catch (err) {
+    return res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+// ============================================================
 // Admin Routes (self-hosted owner management)
 // ============================================================
 
@@ -2368,6 +2492,7 @@ app.post('/api/analyze', requireAuth, async (req, res) => {
   let analyzeEnv = build5PaisaChildEnv(null, { allowHostEnv: false });
   let userScopedCache = false;
   if (cleanSource === '5paisa') {
+    tickRecorder.markSourceSelected('5paisa');
     if (req.entitlements.isOwner) {
       const resolved = resolveOwner5PaisaCredentials(req.user.id);
       analyzeEnv = build5PaisaChildEnv(resolved.creds, { allowHostEnv: true, source: resolved.source });
@@ -2571,6 +2696,7 @@ async function startServer() {
     trading.stopScheduler();
     advisor.stopSchedule(false);
     snapshotScheduler.stopScheduler();
+    tickRecorder.flush().catch(() => {});
     db.persistDbNow();
     server.close(() => process.exit(0));
   };
