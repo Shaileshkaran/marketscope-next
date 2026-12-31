@@ -4,6 +4,7 @@ from unittest.mock import Mock, patch
 from engine.auto_trader import execute_order
 from engine.brokers.base import OrderRequest
 from engine.brokers.fivepaisa import FivePaisaAdapter
+from engine.trading_orders import quote_option
 
 
 class OrderSafetyTests(unittest.TestCase):
@@ -125,6 +126,73 @@ class OrderSafetyTests(unittest.TestCase):
         self.assertEqual(result.signal_price, 100.01)
         self.assertEqual(result.slippage_rs, 1.49)
         self.assertEqual(result.fill_source, "order_book")
+
+    @patch("engine.trading_orders._resolve_option_item_5paisa", return_value={"LastRate": 0, "ScripCode": 12345})
+    @patch("engine.trading_orders._build_user_5paisa_client")
+    def test_live_quote_does_not_replace_missing_5paisa_price_with_model_estimate(
+        self, build_client, _resolve
+    ):
+        build_client.return_value = Mock()
+
+        result = quote_option({
+            "mode": "live",
+            "symbol": "^NSEI",
+            "option_type": "CE",
+            "strike": 24450,
+            "expiry": "2027-01-05",
+            "spot": 24450,
+            "broker_credentials": {"token": "test"},
+        })
+
+        self.assertFalse(result["ok"])
+        self.assertIsNone(result["ltp"])
+        self.assertEqual(result["source"], "unavailable")
+        self.assertEqual(result["scrip_code"], 12345)
+
+    def test_live_quote_without_credentials_is_unavailable_not_a_model_price(self):
+        result = quote_option({
+            "mode": "live",
+            "symbol": "^NSEI",
+            "option_type": "CE",
+            "strike": 24450,
+            "expiry": "2027-01-05",
+            "spot": 24450,
+        })
+
+        self.assertFalse(result["ok"])
+        self.assertIsNone(result["ltp"])
+        self.assertEqual(result["source"], "unavailable")
+
+    @patch("engine.trading_orders._build_user_5paisa_client")
+    def test_existing_live_position_uses_matching_5paisa_market_feed_scrip(self, build_client):
+        client = Mock()
+        client.fetch_market_feed.return_value = {
+            "Data": [
+                {"ScripCode": 99999, "LastRate": 999},
+                {"ScripCode": 12345, "LastRate": 101.25},
+            ]
+        }
+        build_client.return_value = client
+
+        result = quote_option({
+            "mode": "live",
+            "symbol": "^NSEI",
+            "option_type": "CE",
+            "strike": 24450,
+            "expiry": "2027-01-05",
+            "spot": 24450,
+            "scrip_code": 12345,
+            "broker_credentials": {"token": "test"},
+        })
+
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["ltp"], 101.25)
+        self.assertEqual(result["source"], "5paisa_market_feed")
+        client.fetch_market_feed.assert_called_once_with([{
+            "Exch": "N",
+            "ExchType": "D",
+            "ScripCode": 12345,
+        }])
 
 
 if __name__ == "__main__":

@@ -3153,6 +3153,7 @@ async function markToMarketAndCheckExits(pythonBin, userId, mode = 'paper', { sp
   );
   const closed = [];
   const updated = [];
+  const quoteFailures = [];
   let liveQuoteCtx = null;
   const need5PaisaQuotes = openPositions.length > 0 && (
     mode === 'live' || openPositions.some((p) => {
@@ -3199,11 +3200,19 @@ async function markToMarketAndCheckExits(pythonBin, userId, mode = 'paper', { sp
         option_type: pos.option_type,
         strike: pos.strike,
         expiry: pos.expiry || '',
+        scrip_code: pos.option_scrip_code || null,
         spot: baseSpot,
         dte: 5,
         broker_credentials: preferLiveQuote ? liveQuoteCtx.creds : null,
       }, 30000, { env: preferLiveQuote ? liveQuoteCtx.env : build5PaisaChildEnv(null, { allowHostEnv: false }) });
-      if (!quoteRes.ok) continue;
+      if (!quoteRes.ok) {
+        quoteFailures.push({
+          positionId: pos.id,
+          contract: pos.contract_symbol,
+          error: quoteRes.error || 'Live quote unavailable; previous PnL mark retained.',
+        });
+        continue;
+      }
       ltp = Number(quoteRes.ltp);
       if (quoteRes.scrip_code && !pos.option_scrip_code) {
         const sc = Math.trunc(Number(quoteRes.scrip_code));
@@ -3232,6 +3241,7 @@ async function markToMarketAndCheckExits(pythonBin, userId, mode = 'paper', { sp
   return {
     updated,
     closed,
+    quoteFailures,
     summary: computePnlSummary(userId, mode, null, { scope: 'today' }),
     allTimeSummary: computePnlSummary(userId, mode, null, { scope: 'all' }),
   };

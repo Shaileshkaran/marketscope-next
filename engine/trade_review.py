@@ -7,11 +7,16 @@ import math
 import random
 import statistics
 import sys
+import zlib
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from typing import Any, Sequence
 
 _IST = timezone(timedelta(hours=5, minutes=30))
+_SESSION_OPEN_MINUTES = 9 * 60 + 15
+_SESSION_CLOSE_MINUTES = 15 * 60 + 30
+_SESSION_WINDOW_MINUTES = 30
+_MIN_WINDOW_SESSIONS = 8
 
 
 def _number(value: Any, default: float = 0.0) -> float:
@@ -35,6 +40,27 @@ def _date(value: Any) -> datetime | None:
         return result.astimezone(_IST)
     except ValueError:
         return None
+
+
+def _session_window(opened: datetime | None) -> str | None:
+    if opened is None:
+        return None
+    minute = opened.hour * 60 + opened.minute
+    if minute < _SESSION_OPEN_MINUTES or minute >= _SESSION_CLOSE_MINUTES:
+        return None
+    start = _SESSION_OPEN_MINUTES + ((minute - _SESSION_OPEN_MINUTES) // _SESSION_WINDOW_MINUTES) * _SESSION_WINDOW_MINUTES
+    end = min(start + _SESSION_WINDOW_MINUTES, _SESSION_CLOSE_MINUTES)
+    return f"{start // 60:02d}:{start % 60:02d}-{end // 60:02d}:{end % 60:02d}"
+
+
+def _session_windows() -> list[str]:
+    windows = []
+    start = _SESSION_OPEN_MINUTES
+    while start < _SESSION_CLOSE_MINUTES:
+        end = min(start + _SESSION_WINDOW_MINUTES, _SESSION_CLOSE_MINUTES)
+        windows.append(f"{start // 60:02d}:{start % 60:02d}-{end // 60:02d}:{end % 60:02d}")
+        start = end
+    return windows
 
 
 def _percentile(values: Sequence[float], percentile: float) -> float:
@@ -92,6 +118,8 @@ def _normalize(rows: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
             "exit_event": str(first.get("exit_event") or first.get("exit_reason") or "CLOSED"),
             "weekday": opened.strftime("%a") if opened else "?",
             "hour_ist": f"{opened.hour:02d}:00" if opened else "?",
+            "session_date": opened.date().isoformat() if opened else None,
+            "session_window": _session_window(opened),
             "closed_at": closed.isoformat() if closed else "",
         })
     return sorted(trades, key=lambda trade: trade["closed_at"])
@@ -118,6 +146,190 @@ def _breakdown(trades: Sequence[dict[str, Any]], field: str) -> list[dict[str, A
     return sorted(result, key=lambda item: item["net_pnl"], reverse=True)
 
 
+def _log_strategy_posterior(mean_r: float, log_scale: float, observations: Sequence[float]) -> float:
+    if not math.isfinite(mean_r) or not -8 < log_scale < 6:
+        return -math.inf
+    scale = math.exp(log_scale)
+    degrees_of_freedom = 4.0
+    likelihood = -len(observations) * log_scale
+    likelihood -= sum(
+        (degrees_of_freedom + 1) / 2
+        * math.log1p(((value - mean_r) / scale) ** 2 / degrees_of_freedom)
+        for value in observations
+    )
+    mean_prior = -0.5 * (mean_r / 2.0) ** 2
+    scale_prior = -0.5 * (log_scale / 0.8) ** 2
+    return likelihood + mean_prior + scale_prior
+
+
+def _sample_strategy_posterior(observations: Sequence[float], seed: int) -> tuple[list[float], float]:
+    draws = 1600
+    warmup = 800
+    rng = random.Random(seed)
+    mean_r = statistics.fmean(observations)
+    log_scale = math.log(max(0.25, statistics.pstdev(observations) if len(observations) > 1 else 1.0))
+    log_prob = _log_strategy_posterior(mean_r, log_scale, observations)
+    mean_step = 0.2
+    scale_step = 0.12
+    accepted = 0
+    batch_accepted = 0
+    kept = []
+
+    for iteration in range(warmup + draws):
+        proposed_mean = mean_r + rng.gauss(0, mean_step)
+        proposed_log_scale = log_scale + rng.gauss(0, scale_step)
+        proposed_log_prob = _log_strategy_posterior(proposed_mean, proposed_log_scale, observations)
+        if math.log(max(rng.random(), 1e-300)) < proposed_log_prob - log_prob:
+            mean_r, log_scale, log_prob = proposed_mean, proposed_log_scale, proposed_log_prob
+            accepted += 1
+            batch_accepted += 1
+        if iteration < warmup and (iteration + 1) % 100 == 0:
+            adjustment = math.exp(max(-0.2, min(0.2, batch_accepted / 100 - 0.3)))
+            mean_step = min(0.8, max(0.03, mean_step * adjustment))
+            scale_step = min(0.6, max(0.02, scale_step * adjustment))
+            batch_accepted = 0
+        if iteration >= warmup:
+            kept.append(mean_r)
+    return kept, accepted / (warmup + draws)
+
+
+def _rhat(chains: Sequence[Sequence[float]]) -> float:
+    length = min((len(chain) for chain in chains), default=0)
+    if len(chains) < 2 or length < 2:
+        return 1.0
+    means = [statistics.fmean(chain[:length]) for chain in chains]
+    variances = [statistics.variance(chain[:length]) for chain in chains]
+    within = statistics.fmean(variances)
+    if within <= 1e-12:
+        return 1.0
+    between = length * statistics.variance(means)
+    estimate = ((length - 1) / length) * within + between / length
+    return math.sqrt(max(0.0, estimate / within))
+
+
+def _posterior_summary(strategy: str, window: str, trade_count: int, observations: Sequence[float]) -> dict[str, Any]:
+    seed = zlib.crc32(f"{strategy}|{window}".encode("utf-8"))
+    chains = [
+        _sample_strategy_posterior(observations, seed + chain_index * 104729)
+        for chain_index in range(2)
+    ]
+    samples = chains[0][0] + chains[1][0]
+    return {
+        "strategy": strategy,
+        "window": window,
+        "trades": trade_count,
+        "sessions": len(observations),
+        "posterior_mean_r": round(statistics.fmean(samples), 3),
+        "credible_interval_r": [
+            round(_percentile(samples, 5), 3),
+            round(_percentile(samples, 95), 3),
+        ],
+        "prob_positive_pct": round(sum(value > 0 for value in samples) * 100 / len(samples), 1),
+        "rhat": round(_rhat([chain[0] for chain in chains]), 3),
+        "acceptance_rate_pct": round(statistics.fmean(chain[1] for chain in chains) * 100, 1),
+        "_samples": samples,
+    }
+
+
+def _mark_probability_best(candidates: list[dict[str, Any]]) -> None:
+    if len(candidates) < 2:
+        return
+    draw_count = min(len(candidate["_samples"]) for candidate in candidates)
+    wins = [0.0] * len(candidates)
+    for index in range(draw_count):
+        best = max(candidate["_samples"][index] for candidate in candidates)
+        winners = [i for i, candidate in enumerate(candidates) if candidate["_samples"][index] == best]
+        for winner in winners:
+            wins[winner] += 1 / len(winners)
+    for candidate, win_count in zip(candidates, wins):
+        candidate["prob_best_pct"] = round(win_count * 100 / draw_count, 1)
+
+
+def _public_candidate(candidate: dict[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in candidate.items() if not key.startswith("_")}
+
+
+def analyze_strategy_windows(trades: Sequence[dict[str, Any]]) -> dict[str, Any]:
+    daily_returns: dict[tuple[str, str, str], list[float]] = defaultdict(list)
+    trade_counts: dict[tuple[str, str], int] = defaultdict(int)
+    for trade in trades:
+        window = trade.get("session_window")
+        session_date = trade.get("session_date")
+        r_multiple = trade.get("r_mult")
+        if not window or not session_date or r_multiple is None:
+            continue
+        strategy = str(trade.get("strategy") or "UNKNOWN")
+        daily_returns[(window, strategy, session_date)].append(_number(r_multiple))
+        trade_counts[(window, strategy)] += 1
+
+    window_rows = []
+    all_candidates = []
+    for window in _session_windows():
+        by_strategy: dict[str, list[float]] = defaultdict(list)
+        for (trade_window, strategy, _session_date), values in daily_returns.items():
+            if trade_window == window:
+                by_strategy[strategy].append(statistics.fmean(values))
+        candidates = [
+            _posterior_summary(strategy, window, trade_counts[(window, strategy)], observations)
+            for strategy, observations in sorted(by_strategy.items())
+        ]
+        eligible = [
+            candidate for candidate in candidates
+            if candidate["sessions"] >= _MIN_WINDOW_SESSIONS and candidate["rhat"] <= 1.2
+        ]
+        _mark_probability_best(eligible)
+        top_candidate = max(eligible or candidates, key=lambda candidate: candidate["posterior_mean_r"], default=None)
+        recommendation = None
+        status = "NO_DATA" if not candidates else "INSUFFICIENT_DATA"
+        if top_candidate:
+            if top_candidate in eligible:
+                all_candidates.extend(eligible)
+                if top_candidate["prob_positive_pct"] >= 80 and top_candidate["prob_best_pct"] >= 70:
+                    recommendation = _public_candidate(top_candidate)
+                    status = "RECOMMENDED"
+                else:
+                    status = "NO_CLEAR_EDGE"
+            window_rows.append({
+                "label": window,
+                "trade_count": sum(candidate["trades"] for candidate in candidates),
+                "session_count": max((candidate["sessions"] for candidate in candidates), default=0),
+                "status": status,
+                "top_candidate": _public_candidate(top_candidate),
+                "recommendation": recommendation,
+                "strategies": [_public_candidate(candidate) for candidate in candidates],
+            })
+        else:
+            window_rows.append({
+                "label": window,
+                "trade_count": 0,
+                "session_count": 0,
+                "status": status,
+                "top_candidate": None,
+                "recommendation": None,
+                "strategies": [],
+            })
+
+    _mark_probability_best(all_candidates)
+    overall_candidate = max(all_candidates, key=lambda candidate: candidate["posterior_mean_r"], default=None)
+    overall_recommendation = None
+    if overall_candidate and overall_candidate["prob_positive_pct"] >= 80 and overall_candidate["prob_best_pct"] >= 70:
+        overall_recommendation = _public_candidate(overall_candidate)
+    return {
+        "method": "Robust Student-t Bayesian MCMC",
+        "interval_minutes": _SESSION_WINDOW_MINUTES,
+        "minimum_sessions": _MIN_WINDOW_SESSIONS,
+        "minimum_edge_probability_pct": 80,
+        "minimum_best_probability_pct": 70,
+        "overall_recommendation": overall_recommendation,
+        "overall_status": (
+            "RECOMMENDED" if overall_recommendation else
+            "NO_CLEAR_EDGE" if overall_candidate else
+            "INSUFFICIENT_DATA"
+        ),
+        "windows": window_rows,
+    }
+
+
 def analyze_trades(rows: Sequence[dict[str, Any]], start_equity: float = 100000.0) -> dict[str, Any]:
     trades = _normalize(rows)
     if not trades:
@@ -129,6 +341,7 @@ def analyze_trades(rows: Sequence[dict[str, Any]], start_equity: float = 100000.
             "r_multiples": [],
             "breakdowns": {"strategy": [], "side": [], "symbol": [], "weekday": [], "hour_ist": []},
             "coaching": [],
+            "strategy_windows": analyze_strategy_windows([]),
         }
 
     pnls = [trade["pnl"] for trade in trades]
@@ -213,6 +426,7 @@ def analyze_trades(rows: Sequence[dict[str, Any]], start_equity: float = 100000.
             "hour_ist": sorted(_breakdown(trades, "hour_ist"), key=lambda item: item["label"]),
         },
         "coaching": coaching,
+        "strategy_windows": analyze_strategy_windows(trades),
     }
 
 

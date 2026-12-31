@@ -1477,7 +1477,7 @@ REM 3. Double-click start_windows.bat → opens http://localhost:3050</code></pr
         ['POST', '/api/auto/paper/replay', 'Auth', 'Run 1-day simulated intraday paper replay'],
         ['POST', '/api/auto/paper/reset', 'Auth', 'Reset user paper wallet & paper history'],
         ['GET', '/api/auto/daily-pnl', 'Auth', 'Strictly isolated per-user Daily PnL & trades'],
-        ['GET', '/api/auto/review', 'Auth', 'Closed-trade R-multiples, expectancy, breakdowns & coaching'],
+        ['GET', '/api/auto/review', 'Auth', 'Closed-trade metrics, coaching, and 30-minute session-window Bayesian strategy estimates'],
         ['POST', '/api/auto/montecarlo', 'Auth', 'Bootstrap equity paths from closed-trade R-multiples'],
         ['POST', '/api/auto/reconciliation/:id/resolve', 'Auth', 'Resolve a broker fill reconciliation alert'],
         ['POST', '/api/auto/kill', 'Auth', 'Kill switch: pause automation & close all'],

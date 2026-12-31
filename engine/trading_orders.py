@@ -76,9 +76,73 @@ def quote_option(payload: dict[str, Any]) -> dict[str, Any]:
     dte = float(payload.get("dte") or 5.0)
     broker_creds = payload.get("broker_credentials")
 
-    if (mode == "live" or prefer_live_quote) and broker_creds:
+    if mode == "live" or prefer_live_quote:
+        if not broker_creds:
+            return {
+                "ok": False,
+                "symbol": symbol,
+                "option_type": option_type,
+                "strike": strike,
+                "expiry": expiry or None,
+                "spot": round(spot, 2),
+                "ltp": None,
+                "scrip_code": None,
+                "source": "unavailable",
+                "error": "A live 5paisa quote is unavailable because broker market-data credentials are missing.",
+            }
         try:
             client = _build_user_5paisa_client(broker_creds)
+            requested_scrip_code = 0
+            try:
+                requested_scrip_code = int(payload.get("scrip_code") or 0)
+            except (TypeError, ValueError, OverflowError):
+                requested_scrip_code = 0
+            if requested_scrip_code > 0:
+                fetch_market_feed = getattr(client, "fetch_market_feed", None)
+                if not callable(fetch_market_feed):
+                    return {
+                        "ok": False,
+                        "symbol": symbol,
+                        "option_type": option_type,
+                        "strike": strike,
+                        "expiry": expiry or None,
+                        "spot": round(spot, 2),
+                        "ltp": None,
+                        "scrip_code": requested_scrip_code,
+                        "source": "unavailable",
+                        "error": "5paisa live market-feed API is unavailable; the previous PnL mark was retained.",
+                    }
+                feed = fetch_market_feed([{
+                    "Exch": "N",
+                    "ExchType": "D",
+                    "ScripCode": requested_scrip_code,
+                }])
+                live_ltp = _market_feed_ltp(feed, requested_scrip_code)
+                if live_ltp > 0:
+                    return {
+                        "ok": True,
+                        "symbol": symbol,
+                        "option_type": option_type,
+                        "strike": strike,
+                        "expiry": expiry or None,
+                        "spot": round(spot, 2),
+                        "ltp": round(live_ltp, 2),
+                        "scrip_code": requested_scrip_code,
+                        "source": "5paisa_market_feed",
+                    }
+                return {
+                    "ok": False,
+                    "symbol": symbol,
+                    "option_type": option_type,
+                    "strike": strike,
+                    "expiry": expiry or None,
+                    "spot": round(spot, 2),
+                    "ltp": None,
+                    "scrip_code": requested_scrip_code,
+                    "source": "unavailable",
+                    "error": "5paisa returned no positive live market-feed price; the previous PnL mark was retained.",
+                }
+
             item = _resolve_option_item_5paisa(client, symbol, strike, option_type, expiry)
             live_ltp = float((item or {}).get("LastRate") or 0)
             raw_sc = (item or {}).get("ScripCode")
@@ -100,18 +164,30 @@ def quote_option(payload: dict[str, Any]) -> dict[str, Any]:
                     "scrip_code": scrip_code,
                     "source": "5paisa_live",
                 }
-        except Exception as exc:
             return {
-                "ok": True,
+                "ok": False,
                 "symbol": symbol,
                 "option_type": option_type,
                 "strike": strike,
                 "expiry": expiry or None,
                 "spot": round(spot, 2),
-                "ltp": black_scholes_price(spot, strike, option_type, dte, iv),
+                "ltp": None,
+                "scrip_code": scrip_code,
+                "source": "unavailable",
+                "error": "5paisa returned no positive live option price; the previous PnL mark was retained.",
+            }
+        except Exception as exc:
+            return {
+                "ok": False,
+                "symbol": symbol,
+                "option_type": option_type,
+                "strike": strike,
+                "expiry": expiry or None,
+                "spot": round(spot, 2),
+                "ltp": None,
                 "scrip_code": None,
-                "source": "black_scholes_fallback",
-                "warning": str(exc),
+                "source": "unavailable",
+                "error": f"5paisa live option quote failed; the previous PnL mark was retained: {exc}",
             }
 
     ltp = black_scholes_price(spot, strike, option_type, dte, iv)
@@ -125,6 +201,35 @@ def quote_option(payload: dict[str, Any]) -> dict[str, Any]:
         "scrip_code": None,
         "source": "black_scholes",
     }
+
+
+def _market_feed_ltp(response: Any, scrip_code: int) -> float:
+    if isinstance(response, dict):
+        rows = response.get("Data") or response.get("data") or []
+        if isinstance(rows, dict):
+            rows = [rows]
+    elif isinstance(response, list):
+        rows = response
+    else:
+        rows = []
+
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        raw_code = row.get("ScripCode", row.get("scrip_code"))
+        if raw_code is not None:
+            try:
+                if int(raw_code) != scrip_code:
+                    continue
+            except (TypeError, ValueError, OverflowError):
+                continue
+        try:
+            ltp = float(row.get("LastRate") or row.get("LTP") or row.get("ltp") or 0)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if math.isfinite(ltp) and ltp > 0:
+            return ltp
+    return 0.0
 
 
 def execute_order(payload: dict[str, Any], side: str) -> dict[str, Any]:
