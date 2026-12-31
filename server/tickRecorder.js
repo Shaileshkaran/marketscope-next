@@ -3,7 +3,8 @@ const path = require('path');
 const { CONFIG } = require('./config');
 
 const TICKS_ROOT = path.join(CONFIG.dataDir, 'ticks');
-const CSV_HEADER = 'ts_iso,ts_ms,exch,exch_type,token,symbol,ltp,bid,ask,volume,chg_pct,tick_dt\n';
+const CSV_HEADER_V1 = 'ts_iso,ts_ms,exch,exch_type,token,symbol,ltp,bid,ask,volume,chg_pct,tick_dt\n';
+const CSV_HEADER = 'ts_iso,ts_ms,exch,exch_type,token,symbol,ltp,bid,ask,volume,chg_pct,tick_dt,bid_size,ask_size,last_qty,total_bid_qty,total_ask_qty\n';
 const FLUSH_INTERVAL_MS = 1000;
 const FLUSH_BATCH_SIZE = 50;
 const MAX_QUEUED_LINES = 10000;
@@ -35,11 +36,11 @@ function csvCell(v) {
   return s;
 }
 
-function formatTickCsvRow(tick, nowMs) {
+function formatTickCsvRow(tick, nowMs, { legacyV1 = false } = {}) {
   const tsIso = tick.receivedAt || new Date(nowMs).toISOString();
   const tsMs = Date.parse(tsIso) || nowMs;
   const label = tick.symbol || `${tick.exch || 'N'}:${tick.exchType || 'D'}:${tick.token}`;
-  return [
+  const cols = [
     tsIso,
     tsMs,
     tick.exch || 'N',
@@ -52,7 +53,28 @@ function formatTickCsvRow(tick, nowMs) {
     tick.volume ?? '',
     tick.chgPct ?? '',
     tick.tickDt ?? '',
-  ].map(csvCell).join(',') + '\n';
+  ];
+  if (!legacyV1) {
+    cols.push(
+      tick.bidSize ?? '',
+      tick.askSize ?? '',
+      tick.lastQty ?? '',
+      tick.totalBidQty ?? '',
+      tick.totalAskQty ?? '',
+    );
+  }
+  return cols.map(csvCell).join(',') + '\n';
+}
+
+function trimCsvRowToV1(line) {
+  let commas = 0;
+  for (let i = 0; i < line.length; i += 1) {
+    if (line.charCodeAt(i) === 44) {
+      commas += 1;
+      if (commas === 12) return line.slice(0, i) + '\n';
+    }
+  }
+  return line;
 }
 
 class TickRecorder {
@@ -62,7 +84,8 @@ class TickRecorder {
     this.autoReason = null;
     this.dedupe = true;
     this.buffers = new Map(); // filePath -> string[]
-    this.lastSigByToken = new Map(); // token -> "ltp|bid|ask|vol"
+    this.lastSigByToken = new Map(); // token -> "ltp|bid|ask|vol|bidSize|askSize"
+    this.fileSchemaCache = new Map(); // filePath -> "v1" | "v2"
     this.sessionTickCount = 0;
     this.droppedCount = 0;
     this.bufferedLines = 0;
@@ -122,7 +145,7 @@ class TickRecorder {
       return false;
     }
     if (this.dedupe && tick.token !== undefined) {
-      const sig = `${tick.ltp}|${tick.bid ?? ''}|${tick.ask ?? ''}|${tick.volume ?? ''}`;
+      const sig = `${tick.ltp}|${tick.bid ?? ''}|${tick.ask ?? ''}|${tick.volume ?? ''}|${tick.bidSize ?? ''}|${tick.askSize ?? ''}`;
       if (this.lastSigByToken.get(tick.token) === sig) return false;
       this.lastSigByToken.set(tick.token, sig);
     }
@@ -151,6 +174,32 @@ class TickRecorder {
     return true;
   }
 
+  async detectFileSchema(filePath) {
+    const cached = this.fileSchemaCache.get(filePath);
+    if (cached) return { needsHeader: false, legacyV1: cached === 'v1' };
+    try {
+      const st = await fs.promises.stat(filePath);
+      if (st.size === 0) {
+        this.fileSchemaCache.set(filePath, 'v2');
+        return { needsHeader: true, legacyV1: false };
+      }
+      const fh = await fs.promises.open(filePath, 'r');
+      try {
+        const buf = Buffer.alloc(Math.min(256, st.size));
+        await fh.read(buf, 0, buf.length, 0);
+        const firstLine = buf.toString('utf8').split(/\r?\n/, 1)[0] || '';
+        const legacyV1 = firstLine.trim() === CSV_HEADER_V1.trim() || !firstLine.includes('bid_size');
+        this.fileSchemaCache.set(filePath, legacyV1 ? 'v1' : 'v2');
+        return { needsHeader: false, legacyV1 };
+      } finally {
+        await fh.close();
+      }
+    } catch {
+      this.fileSchemaCache.set(filePath, 'v2');
+      return { needsHeader: true, legacyV1: false };
+    }
+  }
+
   async flush() {
     if (this.flushing || this.buffers.size === 0) return;
     this.flushing = true;
@@ -163,14 +212,9 @@ class TickRecorder {
         if (!lines.length) continue;
         const dir = path.dirname(filePath);
         await fs.promises.mkdir(dir, { recursive: true });
-        let needsHeader = false;
-        try {
-          const st = await fs.promises.stat(filePath);
-          needsHeader = st.size === 0;
-        } catch {
-          needsHeader = true;
-        }
-        const chunk = (needsHeader ? CSV_HEADER : '') + lines.join('');
+        const { needsHeader, legacyV1 } = await this.detectFileSchema(filePath);
+        const payloadLines = legacyV1 ? lines.map(trimCsvRowToV1) : lines;
+        const chunk = (needsHeader ? CSV_HEADER : '') + payloadLines.join('');
         await fs.promises.appendFile(filePath, chunk, 'utf8');
       }
       this.lastError = null;
@@ -213,8 +257,8 @@ class TickRecorder {
         const full = path.join(dir, file);
         try {
           const st = fs.statSync(full);
-          // Fast line-count estimate (~85 bytes/row) to keep listing O(1)
-          const estTicks = Math.max(0, Math.round(Math.max(0, st.size - CSV_HEADER.length) / 88));
+          // Fast line-count estimate (~105 bytes/row for 17-col CSV) to keep listing O(1)
+          const estTicks = Math.max(0, Math.round(Math.max(0, st.size - CSV_HEADER.length) / 105));
           results.push({
             date: dateKey,
             file,
@@ -265,9 +309,12 @@ class TickRecorder {
       else if (frac < 0.78) { drift = -0.00006; sigma = 0.00055; }  // High-vol shock
       else { drift = 0.00005; sigma = 0.00022; }                    // Recovery
       px = Math.max(100, px * Math.exp(drift + sigma * gauss()));
-      vol += Math.floor(50 + rand() * 450);
+      const lastQty = Math.floor(50 + rand() * 450);
+      vol += lastQty;
       const tMs = startMs + i * 5000;
       const spread = 0.5 + rand() * 1.5;
+      const bidSize = Math.floor(75 + rand() * 600);
+      const askSize = Math.floor(75 + rand() * 600);
       rows.push(formatTickCsvRow({
         exch: 'N',
         exchType: 'C',
@@ -278,6 +325,11 @@ class TickRecorder {
         ask: Number((px + spread * 0.5).toFixed(2)),
         volume: vol,
         chgPct: Number((((px - 25200) / 25200) * 100).toFixed(3)),
+        bidSize,
+        askSize,
+        lastQty,
+        totalBidQty: bidSize * 12,
+        totalAskQty: askSize * 12,
         receivedAt: new Date(tMs).toISOString(),
       }, tMs));
     }
@@ -307,5 +359,8 @@ module.exports = {
   TickRecorder,
   tickRecorder,
   TICKS_ROOT,
+  CSV_HEADER,
+  CSV_HEADER_V1,
+  formatTickCsvRow,
   sanitizeSegment,
 };
