@@ -34,6 +34,7 @@ const {
   SYMBOL_BY_TOKEN,
 } = require('./fivePaisaWsFeed');
 const { tickRecorder } = require('./tickRecorder');
+const { microstructureEngine } = require('./microstructureLive');
 
 const AUTO_TRADER_SCRIPT = path.join(CONFIG.rootDir, 'engine', 'auto_trader.py');
 
@@ -416,6 +417,11 @@ function sanitizeConfigInput(raw = {}, existing = null) {
     auto_retrain_hours: clampInt(raw.auto_retrain_hours ?? raw.autoRetrainHours ?? existing?.auto_retrain_hours, 1, 168, 24),
     auto_apply_learning: toBoolInt(raw.auto_apply_learning ?? raw.autoApplyLearning, existing?.auto_apply_learning ?? 0),
     use_dual_profile_routing: toBoolInt(raw.use_dual_profile_routing ?? raw.useDualProfileRouting, existing?.use_dual_profile_routing ?? 0),
+    use_microstructure_gate: toBoolInt(raw.use_microstructure_gate ?? raw.useMicrostructureGate, existing?.use_microstructure_gate ?? 0),
+    microstructure_mode: (() => {
+      const val = String(raw.microstructure_mode ?? raw.microstructureMode ?? existing?.microstructure_mode ?? 'shadow').trim().toLowerCase();
+      return val === 'filter' ? 'filter' : 'shadow';
+    })(),
     spread_wing_width_pts: clampInt(raw.spread_wing_width_pts ?? raw.spreadWingWidthPts ?? existing?.spread_wing_width_pts, 50, 1000, 200),
     spread_short_delta: clampNum(raw.spread_short_delta ?? raw.spreadShortDelta ?? existing?.spread_short_delta, 0.10, 0.38, 0.22),
     spread_profit_target_pct: clampNum(raw.spread_profit_target_pct ?? raw.spreadProfitTargetPct ?? existing?.spread_profit_target_pct, 20, 90, 55),
@@ -520,6 +526,8 @@ function formatConfig(c) {
     autoRetrainHours: Number(c.auto_retrain_hours ?? 24),
     autoApplyLearning: Boolean(c.auto_apply_learning ?? 0),
     useDualProfileRouting: Boolean(c.use_dual_profile_routing ?? 0),
+    useMicrostructureGate: Boolean(c.use_microstructure_gate ?? 0),
+    microstructureMode: String(c.microstructure_mode || 'shadow').toLowerCase() === 'filter' ? 'filter' : 'shadow',
     spreadWingWidthPts: Number(c.spread_wing_width_pts ?? 200),
     spreadShortDelta: Number(c.spread_short_delta ?? 0.22),
     spreadProfitTargetPct: Number(c.spread_profit_target_pct ?? 55),
@@ -4099,6 +4107,33 @@ async function evaluateAndMaybeEnterConfig(pythonBin, cfg, { overrideSpot = null
     return { action: 'RISK_GATE_BLOCK', sig: blockedSig };
   }
 
+  // Live ACD/Hawkes/Competing-Risks microstructure filter (O(1) state from WS ticks; shadow logs or filter blocks)
+  let microGate = null;
+  if (cfg.use_microstructure_gate) {
+    microGate = microstructureEngine.evaluateEntryGate({
+      side: optSide,
+      token: contract.scrip_code ?? contract.option_scrip_code ?? null,
+      symbol: cfg.symbol,
+      mode: cfg.microstructure_mode || 'shadow',
+    });
+    sig.microstructure = microGate;
+    if (!microGate.allowed) {
+      pendingSignalByConfig.delete(cfg.id);
+      const blockedSig = { ...sig, action: 'HOLD', signal_kind: 'MICROSTRUCTURE_BLOCK', reason: microGate.summary };
+      db.run(
+        'UPDATE auto_configs SET last_signal = ?, updated_at = ? WHERE id = ?',
+        [JSON.stringify(blockedSig), new Date().toISOString(), cfg.id]
+      );
+      logTradeEvent(cfg.user_id, {
+        configId: cfg.id,
+        mode: cfg.mode,
+        eventType: 'MICROSTRUCTURE_BLOCK',
+        message: `${fromWsTick ? '[WS] ' : ''}Blocked ${sig.action} ${contract.contract_symbol || optSide} | ${microGate.summary}`,
+      });
+      return { action: 'MICROSTRUCTURE_BLOCK', sig: blockedSig };
+    }
+  }
+
   // Require consecutive matching, non-falling evaluations across ALL strategies before entering
   const isAutoSwitchConservative = String(cfg.strategy_mode || 'AUTO_SWITCH_CE_PE').toUpperCase() === 'AUTO_SWITCH_CE_PE'
     && String(cfg.auto_switch_profile || 'NEUTRAL').toUpperCase() === 'CONSERVATIVE';
@@ -4136,11 +4171,12 @@ async function evaluateAndMaybeEnterConfig(pythonBin, cfg, { overrideSpot = null
     });
     if (count < requiredConfirmations) {
       const optSummary = sig.option_analysis?.summary || `${contract.contract_symbol || optSide}`;
+      const microSuffix = microGate?.summary ? ` | ${microGate.summary}` : '';
       logTradeEvent(cfg.user_id, {
         configId: cfg.id,
         mode: cfg.mode,
         eventType: 'CONFIRM_WAIT',
-        message: `${fromWsTick ? '[WS] ' : ''}Analyzing ${sig.action} ${contract.contract_symbol || ''} (${count}/${requiredConfirmations} checks before entry) | ${optSummary}`,
+        message: `${fromWsTick ? '[WS] ' : ''}Analyzing ${sig.action} ${contract.contract_symbol || ''} (${count}/${requiredConfirmations} checks before entry) | ${optSummary}${microSuffix}`,
       });
       return { action: 'CONFIRM_WAIT', count, required: requiredConfirmations, sig };
     }
@@ -4464,6 +4500,7 @@ async function startWsFeed(pythonBin, opts = {}) {
     wsTickHandlerAttached = true;
     fivePaisaWsFeed.on('tick', (tick) => {
       tickRecorder.recordTick(tick);
+      microstructureEngine.onTick(tick);
       if (!wsPythonBin) return;
       handleLiveTick(wsPythonBin, tick).catch((err) => {
         console.error('[5paisa-ws] Tick handler error:', err?.message || err);
@@ -5436,6 +5473,10 @@ function getPaperArenaStats(userId) {
   };
 }
 
+function getMicrostructureStatus({ symbol = null, token = null } = {}) {
+  return microstructureEngine.getStatus({ symbol, token });
+}
+
 module.exports = {
   runAutoTrader,
   ensureDefaultConfig,
@@ -5447,6 +5488,7 @@ module.exports = {
   getDailyPnlBreakdown,
   getTradeReview,
   getBayesianSelector,
+  getMicrostructureStatus,
   runTradeMonteCarlo,
   recordReconciliationAlert,
   listReconciliationAlerts,
