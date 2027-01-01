@@ -1514,6 +1514,37 @@ app.post('/api/auto/montecarlo', requireAuth, tradeLimiter, async (req, res) => 
   }
 });
 
+app.post('/api/auto/time-machine', requireAuth, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const rawMode = body.mode === 'live' ? 'live' : 'paper';
+    const mode = rawMode === 'live' && !req.entitlements.canLiveTrade ? 'paper' : rawMode;
+    const result = await trading.runTimeMachine(PYTHON_BIN, req.user.id, {
+      mode,
+      configId: body.configId ? String(body.configId).trim() : null,
+      symbol: body.symbol ? sanitizeSymbol(body.symbol) : null,
+      optionType: body.optionType || body.option_type || null,
+      entrySpot: body.entrySpot ?? body.entry_spot ?? null,
+      stopSpot: body.stopSpot ?? body.stop_spot ?? null,
+      targetSpot: body.targetSpot ?? body.target_spot ?? null,
+      entryPremium: body.entryPremium ?? body.entry_premium ?? null,
+      delta: body.delta ?? null,
+      thetaPerDay: body.thetaPerDay ?? body.theta_per_day ?? null,
+      stopLossPct: body.stopLossPct ?? body.stop_loss_pct ?? null,
+      targetPct: body.targetPct ?? body.target_pct ?? null,
+      entryTimeIst: body.entryTimeIst || body.entry_time_ist || null,
+      flatByIst: body.flatByIst || body.flat_by_ist || null,
+      replays: body.replays ?? 5000,
+      window: body.window ?? 2,
+      seed: body.seed ?? 19,
+      disableNetwork: Boolean(body.disableNetwork || body.disable_network),
+    });
+    res.json({ ...result, mode });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
 app.post('/api/auto/kill', requireAuth, tradeLimiter, async (req, res) => {
   try {
     const mode = req.body?.mode === 'live' ? 'live' : 'paper';

@@ -220,6 +220,7 @@ If `transformers`/`torch` are not installed, `--finbert` automatically falls bac
 | `POST /api/analyze` | Full technical + options + news + ML walk-forward analysis |
 | `GET /api/auto/review?mode=paper&days=0` | Closed-trade expectancy, risk statistics, breakdowns, and coaching |
 | `POST /api/auto/montecarlo` | Bootstrap equity paths from closed-trade R-multiples |
+| `POST /api/auto/time-machine` | Shadow-only pre-entry replay of the rest of the 5m session (CE/PE target vs stop odds) |
 | `POST /api/auto/reconciliation/:id/resolve` | Mark a broker reconciliation alert as manually verified |
 | `POST /api/auto/open` | Open a position; supports `Idempotency-Key` for safe request retries |
 

@@ -1004,6 +1004,91 @@ function runTradeReviewPython(pythonBin, payload, timeoutMs = 15000) {
   });
 }
 
+const TIME_MACHINE_SCRIPT = path.join(CONFIG.rootDir, 'engine', 'time_machine.py');
+
+function runTimeMachinePython(pythonBin, payload, timeoutMs = 15000) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(pythonBin || 'python3', [TIME_MACHINE_SCRIPT, '--stdin'], {
+      cwd: CONFIG.rootDir,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    const timer = setTimeout(() => {
+      try { child.kill('SIGKILL'); } catch { /* ignore */ }
+      reject(new Error('Time Machine engine timed out.'));
+    }, timeoutMs);
+    child.stdout.on('data', (c) => { stdout += c.toString('utf8'); });
+    child.stderr.on('data', (c) => { stderr += c.toString('utf8'); });
+    child.on('error', (err) => { clearTimeout(timer); reject(err); });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      if (code !== 0) {
+        try {
+          const parsed = JSON.parse(stdout);
+          if (parsed && parsed.error) return reject(new Error(parsed.error));
+        } catch { /* ignore */ }
+        return reject(new Error(stderr.trim() || `time_machine.py exited with code ${code}`));
+      }
+      try { resolve(JSON.parse(stdout)); } catch (err) { reject(new Error(`Invalid time_machine output: ${err.message}`)); }
+    });
+    child.stdin.write(JSON.stringify(payload || {}));
+    child.stdin.end();
+  });
+}
+
+async function runTimeMachine(pythonBin, userId, opts = {}) {
+  const cleanMode = opts.mode === 'live' ? 'live' : 'paper';
+  const cfg = opts.configId
+    ? db.get('SELECT * FROM auto_configs WHERE id = ? AND user_id = ?', [opts.configId, userId])
+    : db.get(
+      `SELECT * FROM auto_configs WHERE user_id = ? AND mode = ? AND (arena_tag IS NULL OR arena_tag = '') ORDER BY updated_at DESC LIMIT 1`,
+      [userId, cleanMode]
+    );
+  let lastSig = null;
+  if (cfg?.last_signal) {
+    try { lastSig = JSON.parse(cfg.last_signal); } catch { lastSig = null; }
+  }
+  const rec = lastSig?.recommended_contract || {};
+  const oa = lastSig?.option_analysis || {};
+  const wsSpot = fivePaisaWsFeed.getSpotTick(opts.symbol || cfg?.symbol || '^NSEI', 30000);
+  const rawAction = String(lastSig?.action || '').toUpperCase();
+  const inferredOpt = rawAction.includes('PE') ? 'PE' : (rawAction.includes('CE') ? 'CE' : (rec.option_type || 'CE'));
+  const entrySpot = Number(opts.entrySpot ?? opts.entry_spot ?? wsSpot?.ltp ?? lastSig?.spot ?? 25000);
+  const entryPrem = Number(opts.entryPremium ?? opts.entry_premium ?? oa.ltp ?? rec.ltp ?? 0);
+  const delta = Number(opts.delta ?? oa.delta ?? 0.50);
+  const thetaPerDay = Number(opts.thetaPerDay ?? opts.theta_per_day ?? oa.theta ?? 0);
+  const stopLossPct = Number(opts.stopLossPct ?? opts.stop_loss_pct ?? cfg?.stop_loss_pct ?? 12);
+  const targetPct = Number(opts.targetPct ?? opts.target_pct ?? cfg?.target_pct ?? 24);
+  const nowIst = new Date(Date.now() + 5.5 * 3600 * 1000);
+  const curMin = nowIst.getUTCHours() * 60 + nowIst.getUTCMinutes();
+  const defaultTimeIst = (curMin >= 9 * 60 + 15 && curMin <= 15 * 60)
+    ? `${String(Math.floor(curMin / 60)).padStart(2, '0')}:${String(Math.floor((curMin % 60) / 5) * 5).padStart(2, '0')}`
+    : '10:15';
+
+  const payload = {
+    symbol: opts.symbol || cfg?.symbol || '^NSEI',
+    option_type: String(opts.optionType || opts.option_type || inferredOpt).toUpperCase(),
+    entry_spot: entrySpot,
+    stop_spot: opts.stopSpot ?? opts.stop_spot ?? null,
+    target_spot: opts.targetSpot ?? opts.target_spot ?? null,
+    entry_premium: entryPrem > 0 ? entryPrem : null,
+    delta,
+    theta_per_day: thetaPerDay || null,
+    stop_loss_pct: stopLossPct,
+    target_pct: targetPct,
+    entry_time_ist: opts.entryTimeIst || opts.entry_time_ist || defaultTimeIst,
+    flat_by_ist: opts.flatByIst || opts.flat_by_ist || cfg?.square_off_hhmm || '15:15',
+    replays: Math.max(500, Math.min(20000, Number(opts.replays || 5000))),
+    window: opts.window !== undefined ? Number(opts.window) : 2,
+    seed: opts.seed !== undefined ? Number(opts.seed) : 19,
+    disable_network: Boolean(opts.disableNetwork || opts.disable_network),
+    offline_path: opts.offlinePath || opts.offline_path || null,
+  };
+  // Above the engine's worst case: two 8s Yahoo hosts before the synthetic fallback.
+  return runTimeMachinePython(pythonBin, payload, 25000);
+}
+
 function recordReconciliationAlert(userId, { configId = null, mode = 'live', spreadGroupId = null, severity = 'CRITICAL', summary, detail = null } = {}) {
   const id = generateId('rec');
   const now = new Date().toISOString();
@@ -5478,6 +5563,7 @@ function getMicrostructureStatus({ symbol = null, token = null } = {}) {
 }
 
 module.exports = {
+  runTimeMachine,
   runAutoTrader,
   ensureDefaultConfig,
   sanitizeConfigInput,
