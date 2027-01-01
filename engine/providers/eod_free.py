@@ -22,11 +22,20 @@ from engine.data_loader import (
     infer_round_step,
     infer_strike_step,
 )
-from engine.nifty50_downloader import NIFTY50_CONSTITUENTS, load_cached_stock_csv
+from engine.nifty50_downloader import NIFTY50_CONSTITUENTS, SENSEX30_CONSTITUENTS, load_cached_stock_csv
 from engine.providers.base import BaseMarketDataProvider, MarketBundle, ProviderCapabilities
 from engine.providers.bhavcopy_fo import get_bhavcopy_status, load_eod_option_chain
 
-_NIFTY50_MAP = {c["symbol"]: c for c in NIFTY50_CONSTITUENTS}
+_NIFTY50_MAP = {
+    c["symbol"]: c
+    for c in [
+        {"symbol": "^NSEI", "name": "NIFTY 50"},
+        {"symbol": "^NSEBANK", "name": "BANK NIFTY"},
+        {"symbol": "^BSESN", "name": "BSE SENSEX"},
+        *NIFTY50_CONSTITUENTS,
+        *SENSEX30_CONSTITUENTS,
+    ]
+}
 
 try:
     _IST = ZoneInfo("Asia/Kolkata")
@@ -77,7 +86,7 @@ class EodFreeProvider(BaseMarketDataProvider):
                 name=info["name"],
                 source="eod_free",
                 asset_type="index" if sym.startswith("^") else "stock",
-                currency="INR" if (sym.endswith((".NS", ".BO")) or sym.startswith("^NSE")) else "USD",
+                currency="INR" if (sym.endswith((".NS", ".BO")) or sym.startswith(("^NSE", "^BSE"))) else "USD",
                 round_step=infer_round_step(spot_tmp, sym),
                 strike_step=infer_strike_step(spot_tmp, sym),
                 is_demo=False,
@@ -99,7 +108,7 @@ class EodFreeProvider(BaseMarketDataProvider):
                     name=info["name"],
                     source="eod_free",
                     asset_type="index" if sym.startswith("^") else "stock",
-                    currency="INR" if (sym.endswith((".NS", ".BO")) or sym.startswith("^NSE")) else "USD",
+                    currency="INR" if (sym.endswith((".NS", ".BO")) or sym.startswith(("^NSE", "^BSE"))) else "USD",
                     round_step=infer_round_step(spot_tmp, sym),
                     strike_step=infer_strike_step(spot_tmp, sym),
                     is_demo=False,

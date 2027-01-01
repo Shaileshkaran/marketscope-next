@@ -142,7 +142,7 @@ function isValidEmail(email) {
 }
 
 function sanitizeSymbol(symbol) {
-  return String(symbol || '^NSEI').trim().toUpperCase().replace(/[^A-Z0-9.^_-]/g, '') || '^NSEI';
+  return String(symbol || '^NSEI').trim().toUpperCase().replace(/[^A-Z0-9.^_&-]/g, '') || '^NSEI';
 }
 
 module.exports = {

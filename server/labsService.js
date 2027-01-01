@@ -231,9 +231,22 @@ function runOfflineTraining(pythonBin, { symbol = '^NSEI', period = '60d', timeo
   }
   trainInProgress = true;
   lastTrainError = null;
-  const cleanSym = ['^NSEI', '^NSEBANK', 'RELIANCE.NS', 'HDFCBANK.NS', 'TCS.NS', 'INFY.NS'].includes(symbol)
-    ? symbol
-    : '^NSEI';
+  const allowedLabsSymbols = (() => {
+    try {
+      const catPath = path.join(CONFIG.rootDir, 'engine', 'instruments_catalog.json');
+      const raw = JSON.parse(fs.readFileSync(catPath, 'utf8'));
+      const set = new Set();
+      for (const k of ['indices', 'nifty50', 'sensex30', 'us']) {
+        for (const item of raw[k] || []) {
+          if (item?.symbol) set.add(String(item.symbol).toUpperCase());
+        }
+      }
+      if (set.size) return set;
+    } catch (_err) { /* ignore */ }
+    return new Set(['^NSEI', '^NSEBANK', '^BSESN', 'RELIANCE.NS', 'HDFCBANK.NS', 'TCS.NS', 'INFY.NS']);
+  })();
+  const upperSym = String(symbol || '^NSEI').toUpperCase().trim();
+  const cleanSym = allowedLabsSymbols.has(upperSym) ? upperSym : '^NSEI';
   const cleanPeriod = ['30d', '60d'].includes(period) ? period : '60d';
 
   return new Promise((resolve, reject) => {

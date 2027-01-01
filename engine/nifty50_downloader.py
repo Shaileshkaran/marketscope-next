@@ -23,62 +23,31 @@ NIFTY50_DIR = ROOT_DIR / "data" / "nifty50"
 SNAPSHOT_CSV = NIFTY50_DIR / "_nifty50_snapshot.csv"
 SUMMARY_JSON = NIFTY50_DIR / "_summary.json"
 
+CATALOG_JSON = Path(__file__).resolve().parent / "instruments_catalog.json"
+
+
+def _load_catalog_section(section: str) -> list[dict[str, str]]:
+    raw = json.loads(CATALOG_JSON.read_text(encoding="utf-8"))
+    return [
+        {
+            "symbol": str(item["symbol"]),
+            "name": str(item.get("name") or item["symbol"]),
+            "sector": str(item.get("sector") or ""),
+        }
+        for item in raw.get(section, [])
+        if item.get("symbol")
+    ]
+
+
 # Nifty 50 constituents (verified December 2026) with yfinance NSE tickers
-NIFTY50_CONSTITUENTS: list[dict[str, str]] = [
-    {"symbol": "ADANIENT.NS", "name": "Adani Enterprises", "sector": "Metal"},
-    {"symbol": "ADANIPORTS.NS", "name": "Adani Ports & SEZ", "sector": "Infrastructure"},
-    {"symbol": "APOLLOHOSP.NS", "name": "Apollo Hospitals", "sector": "Healthcare"},
-    {"symbol": "ASIANPAINT.NS", "name": "Asian Paints", "sector": "Consumer Durables"},
-    {"symbol": "AXISBANK.NS", "name": "Axis Bank", "sector": "Private Banks"},
-    {"symbol": "BAJAJ-AUTO.NS", "name": "Bajaj Auto", "sector": "Auto"},
-    {"symbol": "BAJFINANCE.NS", "name": "Bajaj Finance", "sector": "NBFC"},
-    {"symbol": "BAJAJFINSV.NS", "name": "Bajaj Finserv", "sector": "NBFC"},
-    {"symbol": "BEL.NS", "name": "Bharat Electronics", "sector": "Capital Goods"},
-    {"symbol": "BHARTIARTL.NS", "name": "Bharti Airtel", "sector": "Telecom"},
-    {"symbol": "BSE.NS", "name": "BSE Limited", "sector": "Capital Markets"},
-    {"symbol": "CIPLA.NS", "name": "Cipla", "sector": "Pharma"},
-    {"symbol": "COALINDIA.NS", "name": "Coal India", "sector": "Metal"},
-    {"symbol": "DRREDDY.NS", "name": "Dr. Reddy's Labs", "sector": "Pharma"},
-    {"symbol": "EICHERMOT.NS", "name": "Eicher Motors", "sector": "Auto"},
-    {"symbol": "ETERNAL.NS", "name": "Eternal (Zomato)", "sector": "Consumer Services"},
-    {"symbol": "GRASIM.NS", "name": "Grasim Industries", "sector": "Cement"},
-    {"symbol": "HCLTECH.NS", "name": "HCL Technologies", "sector": "IT"},
-    {"symbol": "HDFCBANK.NS", "name": "HDFC Bank", "sector": "Private Banks"},
-    {"symbol": "HDFCLIFE.NS", "name": "HDFC Life Insurance", "sector": "Insurance"},
-    {"symbol": "HINDALCO.NS", "name": "Hindalco Industries", "sector": "Metal"},
-    {"symbol": "HINDUNILVR.NS", "name": "Hindustan Unilever", "sector": "FMCG"},
-    {"symbol": "ICICIBANK.NS", "name": "ICICI Bank", "sector": "Private Banks"},
-    {"symbol": "INFY.NS", "name": "Infosys", "sector": "IT"},
-    {"symbol": "INDIGO.NS", "name": "InterGlobe Aviation", "sector": "Aviation"},
-    {"symbol": "ITC.NS", "name": "ITC", "sector": "FMCG"},
-    {"symbol": "JIOFIN.NS", "name": "Jio Financial Services", "sector": "NBFC"},
-    {"symbol": "JSWSTEEL.NS", "name": "JSW Steel", "sector": "Metal"},
-    {"symbol": "KOTAKBANK.NS", "name": "Kotak Mahindra Bank", "sector": "Private Banks"},
-    {"symbol": "LT.NS", "name": "Larsen & Toubro", "sector": "Capital Goods"},
-    {"symbol": "M&M.NS", "name": "Mahindra & Mahindra", "sector": "Auto"},
-    {"symbol": "MARUTI.NS", "name": "Maruti Suzuki", "sector": "Auto"},
-    {"symbol": "MAXHEALTH.NS", "name": "Max Healthcare", "sector": "Healthcare"},
-    {"symbol": "NESTLEIND.NS", "name": "Nestle India", "sector": "FMCG"},
-    {"symbol": "NTPC.NS", "name": "NTPC", "sector": "Power"},
-    {"symbol": "ONGC.NS", "name": "ONGC", "sector": "Oil & Gas"},
-    {"symbol": "POWERGRID.NS", "name": "Power Grid Corp", "sector": "Power"},
-    {"symbol": "RELIANCE.NS", "name": "Reliance Industries", "sector": "Oil & Gas"},
-    {"symbol": "SBILIFE.NS", "name": "SBI Life Insurance", "sector": "Insurance"},
-    {"symbol": "SHRIRAMFIN.NS", "name": "Shriram Finance", "sector": "NBFC"},
-    {"symbol": "SBIN.NS", "name": "State Bank of India", "sector": "PSU Banks"},
-    {"symbol": "SUNPHARMA.NS", "name": "Sun Pharma", "sector": "Pharma"},
-    {"symbol": "TCS.NS", "name": "TCS", "sector": "IT"},
-    {"symbol": "TATACONSUM.NS", "name": "Tata Consumer", "sector": "FMCG"},
-    {"symbol": "TMPV.NS", "name": "Tata Motors PV", "sector": "Auto"},
-    {"symbol": "TATASTEEL.NS", "name": "Tata Steel", "sector": "Metal"},
-    {"symbol": "TECHM.NS", "name": "Tech Mahindra", "sector": "IT"},
-    {"symbol": "TITAN.NS", "name": "Titan Company", "sector": "Consumer Durables"},
-    {"symbol": "TRENT.NS", "name": "Trent", "sector": "Consumer Services"},
-    {"symbol": "ULTRACEMCO.NS", "name": "UltraTech Cement", "sector": "Cement"},
-]
+NIFTY50_CONSTITUENTS: list[dict[str, str]] = _load_catalog_section("nifty50")
+
+# BSE SENSEX 30 constituents (verified December 2026, incl. Dec 21 reshuffle) with yfinance BSE tickers
+SENSEX30_CONSTITUENTS: list[dict[str, str]] = _load_catalog_section("sensex30")
 
 EXTRA_BENCHMARKS = [
     {"symbol": "^NSEI", "name": "NIFTY 50 Index", "sector": "Index"},
+    {"symbol": "^BSESN", "name": "BSE SENSEX Index", "sector": "Index"},
     {"symbol": "^INDIAVIX", "name": "India VIX", "sector": "Volatility"},
 ]
 
@@ -162,12 +131,18 @@ def download_all_nifty50(
     period: str = "2y",
     interval: str = "1d",
     include_benchmarks: bool = True,
+    universe: str = "nifty50",
 ) -> dict[str, Any]:
-    """Batch-download historical OHLCV data for all 50 Nifty 50 stocks via yfinance."""
+    """Batch-download historical OHLCV data for NIFTY 50, BSE SENSEX 30, or both via yfinance."""
     import yfinance as yf
 
     NIFTY50_DIR.mkdir(parents=True, exist_ok=True)
-    targets = list(NIFTY50_CONSTITUENTS)
+    if universe == "sensex30":
+        targets = list(SENSEX30_CONSTITUENTS)
+    elif universe == "all":
+        targets = list(NIFTY50_CONSTITUENTS) + list(SENSEX30_CONSTITUENTS)
+    else:
+        targets = list(NIFTY50_CONSTITUENTS)
     if include_benchmarks:
         targets.extend(EXTRA_BENCHMARKS)
 
@@ -223,7 +198,7 @@ def download_all_nifty50(
         out_path = NIFTY50_DIR / f"{sym}.csv"
         stock_df.to_csv(out_path, index=False)
 
-        if sym not in ("^NSEI", "^INDIAVIX"):
+        if sym not in ("^NSEI", "^BSESN", "^INDIAVIX"):
             downloaded.append(_compute_stock_metrics(stock_df, item))
 
     # Build snapshot CSV & breadth summary
@@ -303,23 +278,29 @@ def load_cached_stock_csv(symbol: str) -> Optional[pd.DataFrame]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Download historical OHLCV data for all 50 Nifty 50 stocks via yfinance.")
+    parser = argparse.ArgumentParser(description="Download historical OHLCV data for NIFTY 50 and/or BSE SENSEX 30 stocks via yfinance.")
     parser.add_argument("--period", default="2y", choices=["6mo", "1y", "2y", "5y"], help="History lookback period")
     parser.add_argument("--interval", default="1d", choices=["1d", "1wk"], help="Bar interval")
-    parser.add_argument("--status", action="store_true", help="Print cached Nifty 50 download summary JSON")
-    parser.add_argument("--list", action="store_true", help="Print all 50 Nifty 50 tickers and sectors")
+    parser.add_argument("--universe", default="nifty50", choices=["nifty50", "sensex30", "all"], help="Stock universe to download")
+    parser.add_argument("--status", action="store_true", help="Print cached download summary JSON")
+    parser.add_argument("--list", action="store_true", help="Print constituent tickers and sectors")
     parser.add_argument("--pretty", action="store_true")
     args = parser.parse_args()
 
     if args.list:
-        print(json.dumps({"constituents": NIFTY50_CONSTITUENTS}, indent=2 if args.pretty else None))
+        payload: dict[str, Any] = {"constituents": NIFTY50_CONSTITUENTS, "sensex30": SENSEX30_CONSTITUENTS}
+        if args.universe == "sensex30":
+            payload = {"constituents": SENSEX30_CONSTITUENTS}
+        elif args.universe == "all":
+            payload = {"constituents": NIFTY50_CONSTITUENTS + SENSEX30_CONSTITUENTS}
+        print(json.dumps(payload, indent=2 if args.pretty else None))
         return
 
     if args.status:
         print(json.dumps(get_cached_summary(), indent=2 if args.pretty else None))
         return
 
-    summary = download_all_nifty50(period=args.period, interval=args.interval)
+    summary = download_all_nifty50(period=args.period, interval=args.interval, universe=args.universe)
     print(json.dumps(summary, indent=2 if args.pretty else None))
 
 
