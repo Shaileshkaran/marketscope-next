@@ -133,6 +133,8 @@ If new dependencies were added, re-run `setup_windows.bat` (Windows) or `./setup
    # FIVEPAISA_TOTP=current_6_digit_totp
    ```
    *(Both `FIVEPAISA_*` and `5PAISA_*` aliases such as `5PAISA_APP_NAME`, `5PAISA_USER_KEY`, and `5PAISA_CLIENT_ID` are supported.)*
+
+   **Daily token without copy-paste (Windows):** stop MarketScope, then double-click `refresh_token_and_start.bat`. Sign in on the 5paisa page that opens; the RequestToken is captured, verified, saved to `.env`, and MarketScope starts. The default redirect is `http://127.0.0.1:5511/callback` (override with `FIVEPAISA_RESPONSE_URL`). If the redirect is not captured, paste the redirected URL into the terminal. On macOS / Linux run `.venv/bin/python engine/refresh_5paisa_token.py`.
 3. Verify the connection (prints boolean status only — never prints secret values):
    - **macOS / Linux:** `.venv/bin/python engine/analyze.py --check-5paisa --pretty`
    - **Windows:** `.venv\Scripts\python.exe engine\analyze.py --check-5paisa --pretty`

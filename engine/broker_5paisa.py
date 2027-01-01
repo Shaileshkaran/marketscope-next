@@ -325,6 +325,17 @@ def _configure_ipv4_if_enabled() -> None:
 _configure_ipv4_if_enabled()
 
 
+def _configure_user_agent() -> None:
+    """5paisa's Akamai firewall answers 403 to the default python-requests User-Agent.
+
+    Patched globally because py5paisa calls requests.post() without exposing headers.
+    """
+    requests.utils.default_user_agent = lambda name="python-requests": "MarketScope/1.0"
+
+
+_configure_user_agent()
+
+
 def _build_base_client(creds: dict[str, str]):
     _configure_ipv4_if_enabled()
     from py5paisa import FivePaisaClient
