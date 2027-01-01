@@ -180,15 +180,47 @@ const authLimiter = createRateLimiter({ windowMs: 60_000, max: 20, keyPrefix: 'a
 const billingLimiter = createRateLimiter({ windowMs: 60_000, max: 15, keyPrefix: 'billing' });
 const tradeLimiter = createRateLimiter({ windowMs: 60_000, max: 40, keyPrefix: 'trade' });
 
-const PRESETS = [
+const CORE_PRESETS_FALLBACK = [
   { symbol: '^NSEI', label: 'NIFTY 50', group: 'Indian Indices' },
   { symbol: '^NSEBANK', label: 'BANK NIFTY', group: 'Indian Indices' },
-  { symbol: 'RELIANCE.NS', label: 'Reliance', group: 'NSE Stocks' },
-  { symbol: 'HDFCBANK.NS', label: 'HDFC Bank', group: 'NSE Stocks' },
-  { symbol: 'TCS.NS', label: 'TCS', group: 'NSE Stocks' },
-  { symbol: 'INFY.NS', label: 'Infosys', group: 'NSE Stocks' },
+  { symbol: '^BSESN', label: 'BSE SENSEX', group: 'Indian Indices' },
+  { symbol: 'RELIANCE.NS', label: 'RELIANCE', group: 'NIFTY 50 Stocks (NSE)' },
+  { symbol: 'HDFCBANK.NS', label: 'HDFCBANK', group: 'NIFTY 50 Stocks (NSE)' },
+  { symbol: 'TCS.NS', label: 'TCS', group: 'NIFTY 50 Stocks (NSE)' },
+  { symbol: 'INFY.NS', label: 'INFY', group: 'NIFTY 50 Stocks (NSE)' },
   { symbol: 'AAPL', label: 'Apple (AAPL)', group: 'US Stocks' },
 ];
+
+function loadPresetsCatalog() {
+  try {
+    const catalogPath = path.join(ROOT_DIR, 'engine', 'instruments_catalog.json');
+    const raw = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
+    const sections = ['indices', 'nifty50', 'sensex30', 'us'];
+    const items = [];
+    const seen = new Set();
+    for (const sec of sections) {
+      const list = Array.isArray(raw[sec]) ? raw[sec] : [];
+      for (const item of list) {
+        if (!item?.symbol || seen.has(item.symbol)) continue;
+        seen.add(item.symbol);
+        items.push({
+          symbol: item.symbol,
+          label: item.label || item.symbol,
+          name: item.name || item.label || item.symbol,
+          sector: item.sector || '',
+          group: item.group || 'Other',
+          asset_type: item.asset_type || (item.symbol.startsWith('^') ? 'index' : 'stock'),
+          currency: item.currency || (item.symbol.endsWith('.NS') || item.symbol.endsWith('.BO') || item.symbol.startsWith('^NSE') || item.symbol.startsWith('^BSE') ? 'INR' : 'USD'),
+        });
+      }
+    }
+    return items.length ? items : CORE_PRESETS_FALLBACK;
+  } catch (_err) {
+    return CORE_PRESETS_FALLBACK;
+  }
+}
+
+const PRESETS = loadPresetsCatalog();
 
 const OHLCV_TEMPLATE = [
   'date,open,high,low,close,volume',

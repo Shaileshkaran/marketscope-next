@@ -4,80 +4,139 @@ from __future__ import annotations
 
 import hashlib
 import io
+import json
 import math
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Optional
 
 import numpy as np
 import pandas as pd
 
 
-PRESET_CONFIG = {
-    "^NSEI": {
-        "name": "NIFTY 50",
-        "asset_type": "index",
-        "currency": "INR",
-        "base_price": 24420.0,
-        "daily_vol": 0.0085,
-        "round_step": 500,
-        "strike_step": 50,
-    },
-    "^NSEBANK": {
-        "name": "BANK NIFTY",
-        "asset_type": "index",
-        "currency": "INR",
-        "base_price": 52180.0,
-        "daily_vol": 0.0115,
-        "round_step": 1000,
-        "strike_step": 100,
-    },
-    "RELIANCE.NS": {
-        "name": "Reliance Industries",
-        "asset_type": "stock",
-        "currency": "INR",
-        "base_price": 1295.0,
-        "daily_vol": 0.014,
-        "round_step": 50,
-        "strike_step": 20,
-    },
-    "HDFCBANK.NS": {
-        "name": "HDFC Bank",
-        "asset_type": "stock",
-        "currency": "INR",
-        "base_price": 1765.0,
-        "daily_vol": 0.013,
-        "round_step": 50,
-        "strike_step": 20,
-    },
-    "TCS.NS": {
-        "name": "TCS",
-        "asset_type": "stock",
-        "currency": "INR",
-        "base_price": 4120.0,
-        "daily_vol": 0.0125,
-        "round_step": 100,
-        "strike_step": 50,
-    },
-    "INFY.NS": {
-        "name": "Infosys",
-        "asset_type": "stock",
-        "currency": "INR",
-        "base_price": 1885.0,
-        "daily_vol": 0.0145,
-        "round_step": 50,
-        "strike_step": 20,
-    },
-    "AAPL": {
-        "name": "Apple Inc.",
-        "asset_type": "stock",
-        "currency": "USD",
-        "base_price": 234.0,
-        "daily_vol": 0.0135,
-        "round_step": 10,
-        "strike_step": 5,
-    },
-}
+_CATALOG_PATH = Path(__file__).resolve().parent / "instruments_catalog.json"
+
+
+def _is_india_symbol(symbol: str) -> bool:
+    sym = str(symbol or "").upper().strip()
+    return sym.endswith((".NS", ".BO")) or sym.startswith(("^NSE", "^BSE"))
+
+
+def _infer_base_price_seed(symbol: str) -> float:
+    sym = symbol.upper().strip()
+    digest = hashlib.sha256(sym.encode("utf-8")).hexdigest()
+    # Deterministic INR stock fallback between 400 and 4400
+    return float(400 + (int(digest[8:14], 16) % 4000))
+
+
+def _load_preset_config() -> dict[str, dict]:
+    defaults: dict[str, dict] = {
+        "^NSEI": {
+            "name": "NIFTY 50",
+            "asset_type": "index",
+            "currency": "INR",
+            "base_price": 24420.0,
+            "daily_vol": 0.0085,
+            "round_step": 500,
+            "strike_step": 50,
+        },
+        "^NSEBANK": {
+            "name": "BANK NIFTY",
+            "asset_type": "index",
+            "currency": "INR",
+            "base_price": 52180.0,
+            "daily_vol": 0.0115,
+            "round_step": 1000,
+            "strike_step": 100,
+        },
+        "^BSESN": {
+            "name": "BSE SENSEX Index",
+            "asset_type": "index",
+            "currency": "INR",
+            "base_price": 82249.0,
+            "daily_vol": 0.0085,
+            "round_step": 1000,
+            "strike_step": 100,
+        },
+        "RELIANCE.NS": {
+            "name": "Reliance Industries",
+            "asset_type": "stock",
+            "currency": "INR",
+            "base_price": 1295.0,
+            "daily_vol": 0.014,
+            "round_step": 50,
+            "strike_step": 20,
+        },
+        "HDFCBANK.NS": {
+            "name": "HDFC Bank",
+            "asset_type": "stock",
+            "currency": "INR",
+            "base_price": 1765.0,
+            "daily_vol": 0.013,
+            "round_step": 50,
+            "strike_step": 20,
+        },
+        "TCS.NS": {
+            "name": "TCS",
+            "asset_type": "stock",
+            "currency": "INR",
+            "base_price": 4120.0,
+            "daily_vol": 0.0125,
+            "round_step": 100,
+            "strike_step": 50,
+        },
+        "INFY.NS": {
+            "name": "Infosys",
+            "asset_type": "stock",
+            "currency": "INR",
+            "base_price": 1885.0,
+            "daily_vol": 0.0145,
+            "round_step": 50,
+            "strike_step": 20,
+        },
+        "AAPL": {
+            "name": "Apple Inc.",
+            "asset_type": "stock",
+            "currency": "USD",
+            "base_price": 234.0,
+            "daily_vol": 0.0135,
+            "round_step": 10,
+            "strike_step": 5,
+        },
+    }
+    try:
+        raw = json.loads(_CATALOG_PATH.read_text(encoding="utf-8"))
+        for section in ("indices", "nifty50", "sensex30", "us"):
+            for item in raw.get(section, []):
+                sym = str(item.get("symbol") or "").upper().strip()
+                if not sym:
+                    continue
+                existing = defaults.get(sym, {})
+                base_price = float(item.get("base_price") or existing.get("base_price") or _infer_base_price_seed(sym))
+                if sym in defaults:
+                    defaults[sym] = {
+                        **existing,
+                        "name": existing.get("name") or item.get("name") or sym,
+                    }
+                else:
+                    round_step = 1000 if base_price >= 30000 else 500 if base_price >= 10000 else 100 if base_price >= 2500 else 50 if base_price >= 500 else 10
+                    strike_step = 100 if base_price >= 30000 else 50 if base_price >= 2500 else 20 if base_price >= 500 else 5
+                    defaults[sym] = {
+                        "name": str(item.get("name") or sym),
+                        "asset_type": str(item.get("asset_type") or ("index" if sym.startswith("^") else "stock")),
+                        "currency": str(item.get("currency") or ("INR" if _is_india_symbol(sym) else "USD")),
+                        "base_price": base_price,
+                        "daily_vol": float(item.get("daily_vol") or 0.0145),
+                        "round_step": int(item.get("round_step") or round_step),
+                        "strike_step": int(item.get("strike_step") or strike_step),
+                    }
+    except Exception:
+        pass
+    return defaults
+
+
+PRESET_CONFIG = _load_preset_config()
 
 
 @dataclass
@@ -140,7 +199,7 @@ def generate_sample_ohlcv(symbol: str = "^NSEI", bars: int = 520) -> tuple[pd.Da
         {
             "name": sym,
             "asset_type": "index" if sym.startswith("^") else "stock",
-            "currency": "INR" if sym.endswith(".NS") or sym.endswith(".BO") or sym.startswith("^NSE") else "USD",
+            "currency": "INR" if _is_india_symbol(sym) else "USD",
             "base_price": 1500.0,
             "daily_vol": 0.015,
             "round_step": 50.0,
@@ -405,7 +464,7 @@ def load_ohlcv_csv(csv_path_or_text: str, symbol: str = "CUSTOM", is_text: bool 
         name=f"{sym} (Uploaded CSV)",
         source="csv",
         asset_type="index" if sym.startswith("^") else "stock",
-        currency="INR" if sym.endswith(".NS") or sym.startswith("^NSE") else "USD",
+        currency="INR" if _is_india_symbol(sym) else "USD",
         round_step=infer_round_step(spot, sym),
         strike_step=infer_strike_step(spot, sym),
         is_demo=False,
@@ -508,7 +567,7 @@ def fetch_live_yfinance(symbol: str, period: str = "2y", interval: str = "1d") -
     cfg = PRESET_CONFIG.get(sym, {})
     spot = float(df["close"].iloc[-1])
     name = cfg.get("name", sym)
-    currency = cfg.get("currency", "INR" if sym.endswith(".NS") or sym.endswith(".BO") or sym.startswith("^NSE") else "USD")
+    currency = cfg.get("currency", "INR" if _is_india_symbol(sym) else "USD")
 
     meta = MarketMeta(
         symbol=sym,

@@ -129,6 +129,8 @@ FINANCE_LEXICON: dict[str, float] = {
 _SYMBOL_QUERY_MAP = {
     "^NSEI": "NIFTY 50 NSE India stock market",
     "^NSEBANK": "BANK NIFTY NSE India banking stocks",
+    "^BSESN": "BSE SENSEX India stock market",
+    "BSE.NS": "BSE Limited NSE India stock",
     "RELIANCE.NS": "Reliance Industries NSE stock",
     "HDFCBANK.NS": "HDFC Bank NSE stock",
     "TCS.NS": "TCS Tata Consultancy Services NSE stock",
@@ -144,6 +146,8 @@ _SYMBOL_QUERY_MAP = {
 _SYMBOL_KEYWORDS: dict[str, tuple[str, ...]] = {
     "^NSEI": ("nifty", "sensex", "market", "rbi", "sebi", "fii", "fpi", "dii", "inflation", "gdp", "repo", "rupee", "india"),
     "^NSEBANK": ("bank nifty", "bank", "rbi", "repo", "npa", "credit", "hdfc", "icici", "sbi", "axis", "kotak"),
+    "^BSESN": ("sensex", "bse", "nifty", "market", "rbi", "sebi", "fii", "fpi", "dii", "inflation", "gdp", "repo", "india"),
+    "BSE.NS": ("bse", "bombay stock exchange"),
     "RELIANCE.NS": ("reliance", "ril", "jio"),
     "HDFCBANK.NS": ("hdfc bank", "hdfcbank"),
     "TCS.NS": ("tcs", "tata consultancy"),
@@ -205,7 +209,7 @@ def _keywords_for_symbol(symbol: str) -> tuple[str, ...]:
 def _matches_symbol(title: str, symbol: str, feed_event: str) -> bool:
     low = str(title or "").lower()
     sym = symbol.upper().strip()
-    if sym in ("^NSEI", "^NSEBANK") and feed_event in ("macro_rbi", "regulatory_sebi"):
+    if sym in ("^NSEI", "^NSEBANK", "^BSESN") and feed_event in ("macro_rbi", "regulatory_sebi"):
         return True
     kws = _keywords_for_symbol(sym)
     return any(kw in low for kw in kws)
@@ -374,11 +378,16 @@ def _fetch_google_rss_news(symbol: str, max_items: int = 10) -> list[dict[str, A
     query = _SYMBOL_QUERY_MAP.get(sym)
     if not query:
         base = re.sub(r"\.(NS|BO)$", "", sym).lstrip("^")
-        suffix = " NSE India stock" if (sym.endswith(".NS") or sym.endswith(".BO") or sym.startswith("^NSE")) else " stock"
+        if sym.endswith(".BO"):
+            suffix = " BSE India stock"
+        elif sym.endswith(".NS") or sym.startswith(("^NSE", "^BSE")):
+            suffix = " NSE India stock" if not sym.startswith("^BSE") else " BSE India index"
+        else:
+            suffix = " stock"
         query = f"{base}{suffix}"
 
     encoded = urllib.parse.quote_plus(query)
-    is_india = sym.endswith(".NS") or sym.endswith(".BO") or sym.startswith("^NSE")
+    is_india = sym.endswith((".NS", ".BO")) or sym.startswith(("^NSE", "^BSE"))
     locale = "hl=en-IN&gl=IN&ceid=IN:en" if is_india else "hl=en-US&gl=US&ceid=US:en"
     url = f"https://news.google.com/rss/search?q={encoded}&{locale}"
 
@@ -421,7 +430,7 @@ def _fetch_marketaux(symbol: str, max_items: int = 8) -> list[dict[str, Any]]:
         "language": "en",
         "limit": str(max_items),
     }
-    if symbol.upper().strip() not in ("^NSEI", "^NSEBANK") and base:
+    if symbol.upper().strip() not in ("^NSEI", "^NSEBANK", "^BSESN") and base:
         params["search"] = base
     url = f"https://api.marketaux.com/v1/news/all?{urllib.parse.urlencode(params)}"
     with urllib.request.urlopen(url, timeout=NEWS_API_TIMEOUT_SEC) as resp:
@@ -573,7 +582,7 @@ def analyze_news_sentiment(
     headlines: list[dict[str, Any]] = []
     sources_used: list[str] = []
     is_demo = False
-    is_india = symbol.upper().strip().endswith((".NS", ".BO")) or symbol.upper().strip().startswith("^NSE")
+    is_india = symbol.upper().strip().endswith((".NS", ".BO")) or symbol.upper().strip().startswith(("^NSE", "^BSE"))
 
     optional_apis = {
         "marketaux": bool(os.getenv("MARKETAUX_API_TOKEN", "").strip()),
