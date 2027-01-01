@@ -221,15 +221,24 @@ function writeTempCsv(prefix, content) {
   return target;
 }
 
+function buildPythonEnv(baseEnv = process.env) {
+  const existingPyPath = baseEnv.PYTHONPATH || '';
+  const pyPath = existingPyPath ? `${ROOT_DIR}${path.delimiter}${existingPyPath}` : ROOT_DIR;
+  return {
+    ...baseEnv,
+    PYTHONPATH: pyPath,
+    PYTHONUTF8: '1',
+    PYTHONIOENCODING: 'utf-8',
+  };
+}
+
 function runPythonScript(scriptPath, args, timeoutMs = 45000, options = {}) {
   return pythonGate.run(() => new Promise((resolve, reject) => {
     const spawnOpts = {
       cwd: ROOT_DIR,
       stdio: ['ignore', 'pipe', 'pipe'],
+      env: buildPythonEnv(options.env ? { ...process.env, ...options.env } : process.env),
     };
-    if (options.env) {
-      spawnOpts.env = options.env;
-    }
     const child = spawn(PYTHON_BIN, [scriptPath, ...args], spawnOpts);
 
     let stdout = '';
@@ -1796,7 +1805,7 @@ function runTickAnalysisPython(payload, timeoutMs = 25000) {
   return new Promise((resolve, reject) => {
     const child = spawn(PYTHON_BIN || 'python3', [TICK_ANALYSIS_CLI], {
       cwd: CONFIG.rootDir,
-      env: { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' },
+      env: buildPythonEnv(),
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     let stdout = '';

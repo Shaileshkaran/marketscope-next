@@ -131,15 +131,24 @@ function formatAutoTraderError(stderr, stdout, code) {
   return cleaned.length > 480 ? cleaned.slice(-480) : cleaned;
 }
 
+function buildPythonEnv(baseEnv = process.env) {
+  const existingPyPath = baseEnv.PYTHONPATH || '';
+  const pyPath = existingPyPath ? `${CONFIG.rootDir}${path.delimiter}${existingPyPath}` : CONFIG.rootDir;
+  return {
+    ...baseEnv,
+    PYTHONPATH: pyPath,
+    PYTHONUTF8: '1',
+    PYTHONIOENCODING: 'utf-8',
+  };
+}
+
 function runAutoTrader(pythonBin, payload, timeoutMs = 45000, options = {}) {
   return pythonGate.run(() => new Promise((resolve, reject) => {
     const spawnOpts = {
       cwd: CONFIG.rootDir,
       stdio: ['pipe', 'pipe', 'pipe'],
+      env: buildPythonEnv(options.env ? { ...process.env, ...options.env } : process.env),
     };
-    if (options.env) {
-      spawnOpts.env = options.env;
-    }
     const child = spawn(pythonBin, [AUTO_TRADER_SCRIPT], spawnOpts);
 
     let stdout = '';
@@ -974,6 +983,7 @@ function runTradeReviewPython(pythonBin, payload, timeoutMs = 15000) {
   return new Promise((resolve, reject) => {
     const child = spawn(pythonBin || 'python3', [TRADE_REVIEW_SCRIPT], {
       cwd: CONFIG.rootDir,
+      env: buildPythonEnv(),
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     let stdout = '';
