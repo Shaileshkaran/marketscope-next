@@ -420,6 +420,7 @@ function sanitizeConfigInput(raw = {}, existing = null) {
     resistance_test_band_pts: clampNum(raw.resistance_test_band_pts ?? raw.resistanceTestBandPts ?? existing?.resistance_test_band_pts, 0.5, 500, 20),
     enable_direction_flip: toBoolInt(raw.enable_direction_flip ?? raw.enableDirectionFlip, existing?.enable_direction_flip ?? 1),
     min_hold_sec: clampInt(raw.min_hold_sec ?? raw.minHoldSec ?? existing?.min_hold_sec, 0, 3600, 45),
+    max_hold_minutes: clampInt(raw.max_hold_minutes ?? raw.maxHoldMinutes ?? existing?.max_hold_minutes, 0, 390, 0),
     max_trades_per_session: clampInt(raw.max_trades_per_session ?? raw.maxTradesPerSession ?? existing?.max_trades_per_session, 1, 100, 8),
     square_off_hhmm: squareOffHhmm,
     enforce_square_off: toBoolInt(raw.enforce_square_off ?? raw.enforceSquareOff, existing?.enforce_square_off ?? 0),
@@ -529,6 +530,7 @@ function formatConfig(c) {
     resistanceTestBandPts: Number(c.resistance_test_band_pts ?? 20),
     enableDirectionFlip: Boolean(c.enable_direction_flip ?? 1),
     minHoldSec: Number(c.min_hold_sec ?? 45),
+    maxHoldMinutes: Number(c.max_hold_minutes ?? 0),
     maxTradesPerSession: Number(c.max_trades_per_session ?? 8),
     squareOffHhmm: c.square_off_hhmm || '15:20',
     enforceSquareOff: Boolean(c.enforce_square_off ?? 0),
@@ -3253,6 +3255,18 @@ async function evaluateSpreadGroupExits(pythonBin, spreadGroupId, { baseSpot = n
     return { action: 'CLOSED_SPREAD', eventType: 'SPREAD_SL', result: res };
   }
 
+  if (cfg && Number(cfg.max_hold_minutes || 0) >= 1 && heldSec >= Number(cfg.max_hold_minutes) * 60) {
+    const res = await closeSpreadGroup(pythonBin, {
+      userId,
+      spreadGroupId,
+      reason: `${tag}Max hold time reached (${cfg.max_hold_minutes}m elapsed)`,
+      eventType: 'TIME_STOP',
+      customTs: nowIso,
+      exitSpotOverride: baseSpot,
+    });
+    return { action: 'CLOSED_SPREAD', eventType: 'TIME_STOP', result: res };
+  }
+
   if (Number.isFinite(Number(baseSpot)) && Number(baseSpot) > 0 && (Boolean(customTs) || heldSec >= minHoldSec)) {
     const spotNum = Number(baseSpot);
     const shortCe = legs.find((l) => String(l.side).toUpperCase() === 'SELL' && l.option_type === 'CE');
@@ -3534,6 +3548,11 @@ async function applyPositionPriceUpdateAndCheckExits(pythonBin, pos, cfg, {
     exitSpec = {
       reason: `${tag}Target hit (₹${ltp.toFixed(2)} >= ₹${Number(pos.target_price).toFixed(2)})`,
       eventType: 'TARGET_HIT',
+    };
+  } else if (cfg && !runnerActive && Number(cfg.max_hold_minutes || 0) >= 1 && heldSec >= Number(cfg.max_hold_minutes) * 60) {
+    exitSpec = {
+      reason: `${tag}Max hold time reached (${cfg.max_hold_minutes}m elapsed)`,
+      eventType: 'TIME_STOP',
     };
   } else if (cfg && cfg.use_triple_barrier && !runnerActive && Number(cfg.tb_horizon_bars || 0) >= 2 && heldSec >= Number(cfg.tb_horizon_bars) * 15 * 60) {
     exitSpec = {
