@@ -1150,8 +1150,10 @@ app.post('/api/auto/toggle', requireAuth, tradeLimiter, (req, res) => {
   let updatedConfig;
   let pausedCount = 0;
   if (enabled) {
+    tickRecorder.markSourceSelected(cfg.data_source);
     const activation = trading.activateAutomationConfig(req.user.id, cfg.id, { resetKill });
     if (!activation) return res.status(404).json({ error: 'Strategy config not found.' });
+    trading.syncWsSubscriptions();
     updatedConfig = activation.config;
     pausedCount = activation.pausedCount;
   } else {
@@ -1958,13 +1960,30 @@ app.get('/api/ticks/status', requireAuth, async (_req, res) => {
   });
 });
 
+app.post('/api/ticks/config', requireAuth, async (req, res) => {
+  try {
+    if (req.body?.symbols !== undefined) {
+      tickRecorder.setSelectedSymbols(req.body.symbols);
+    }
+    if (req.body?.dedupe !== undefined) {
+      tickRecorder.setDedupe(req.body.dedupe);
+    }
+    trading.syncWsSubscriptions();
+    res.json({ ok: true, recorder: tickRecorder.getStatus(), files: tickRecorder.listFiles(120) });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
 app.post('/api/ticks/toggle', requireAuth, async (req, res) => {
   try {
     const enabled = Boolean(req.body?.enabled);
-    if (req.body?.dedupe !== undefined) tickRecorder.dedupe = Boolean(req.body.dedupe);
+    if (req.body?.symbols !== undefined) tickRecorder.setSelectedSymbols(req.body.symbols);
+    if (req.body?.dedupe !== undefined) tickRecorder.setDedupe(req.body.dedupe);
     const status = enabled
       ? tickRecorder.start({ auto: false, reason: 'manual' })
       : await tickRecorder.stop();
+    trading.syncWsSubscriptions();
     res.json({ ok: true, recorder: status, files: tickRecorder.listFiles(120) });
   } catch (err) {
     res.status(400).json({ ok: false, error: err.message });
@@ -2630,6 +2649,7 @@ app.post('/api/analyze', requireAuth, async (req, res) => {
   let userScopedCache = false;
   if (cleanSource === '5paisa') {
     tickRecorder.markSourceSelected('5paisa');
+    trading.syncWsSubscriptions();
     if (req.entitlements.isOwner) {
       const resolved = resolveOwner5PaisaCredentials(req.user.id);
       analyzeEnv = build5PaisaChildEnv(resolved.creds, { allowHostEnv: true, source: resolved.source });
@@ -2805,6 +2825,16 @@ async function startServer() {
     if (bootPaused.pausedCount > 0) {
       console.log(`[auto-trader] Server boot safety: auto-paused ${bootPaused.pausedCount} waiting watcher(s) (${bootPaused.liveCount} LIVE, ${bootPaused.paperCount} PAPER, ${bootPaused.arenaCount} Arena); open positions remain protected.`);
     }
+  }
+  try {
+    const row = db.get(`SELECT COUNT(*) AS cnt FROM auto_configs WHERE LOWER(data_source) = '5paisa' AND arena_tag IS NULL`);
+    const hasActive5PaisaConfig = Number(row?.cnt || 0) > 0;
+    const bootRec = tickRecorder.resumeOnBoot({ hasActive5PaisaConfig });
+    if (bootRec.resumed) {
+      console.log(`[ticks] Resumed automated tick recording (${bootRec.status.selectedSymbols.join(', ')}) — reason: ${bootRec.status.autoReason}.`);
+    }
+  } catch (err) {
+    console.log(`[ticks] Boot resume note: ${err?.message || err}`);
   }
   trading.startScheduler(PYTHON_BIN);
   trading.startWsFeed(PYTHON_BIN).catch((err) => {

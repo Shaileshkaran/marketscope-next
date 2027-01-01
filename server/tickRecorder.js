@@ -77,14 +77,39 @@ function trimCsvRowToV1(line) {
   return line;
 }
 
+const SUPPORTED_TICK_SYMBOLS = [
+  { symbol: '^NSEI', label: 'NIFTY 50', liveWsSupported: true },
+  { symbol: '^NSEBANK', label: 'BANK NIFTY', liveWsSupported: true },
+  { symbol: 'FINNIFTY', label: 'FINNIFTY', liveWsSupported: true },
+];
+const SUPPORTED_TICK_SYMBOL_SET = new Set(SUPPORTED_TICK_SYMBOLS.map((s) => s.symbol));
+const DEFAULT_SELECTED_SYMBOLS = ['^NSEI'];
+const DEFAULT_STATE_FILE = path.join(TICKS_ROOT, '.recorder_state.json');
+
+function normalizeSelectedSymbols(rawList) {
+  if (!Array.isArray(rawList)) return [...DEFAULT_SELECTED_SYMBOLS];
+  const out = [];
+  const seen = new Set();
+  for (const item of rawList) {
+    const sym = String(item || '').trim().toUpperCase();
+    if (!sym || seen.has(sym) || !SUPPORTED_TICK_SYMBOL_SET.has(sym)) continue;
+    seen.add(sym);
+    out.push(sym);
+  }
+  return out.length ? out : [...DEFAULT_SELECTED_SYMBOLS];
+}
+
 class TickRecorder {
-  constructor() {
+  constructor(opts = {}) {
+    this.stateFile = opts.stateFile || DEFAULT_STATE_FILE;
     this.enabled = false;
     this.autoStarted = false;
     this.autoReason = null;
     this.dedupe = true;
+    this.lastSource = null;
+    this.selectedSymbols = [...DEFAULT_SELECTED_SYMBOLS];
     this.buffers = new Map(); // filePath -> string[]
-    this.lastSigByToken = new Map(); // token -> "ltp|bid|ask|vol|bidSize|askSize"
+    this.lastSigByToken = new Map(); // "exch:exchType:token" -> "ltp|bid|ask|vol|bidSize|askSize"
     this.fileSchemaCache = new Map(); // filePath -> "v1" | "v2"
     this.sessionTickCount = 0;
     this.droppedCount = 0;
@@ -93,6 +118,78 @@ class TickRecorder {
     this.lastError = null;
     this.flushTimer = null;
     this.flushing = false;
+    this.loadState();
+  }
+
+  loadState() {
+    try {
+      if (!this.stateFile || !fs.existsSync(this.stateFile)) return false;
+      const raw = JSON.parse(fs.readFileSync(this.stateFile, 'utf8'));
+      if (!raw || typeof raw !== 'object') return false;
+      if (raw.dedupe !== undefined) this.dedupe = Boolean(raw.dedupe);
+      if (raw.lastSource !== undefined && raw.lastSource !== null) {
+        this.lastSource = String(raw.lastSource).trim().toLowerCase() || null;
+      }
+      if (Array.isArray(raw.selectedSymbols)) {
+        this.selectedSymbols = normalizeSelectedSymbols(raw.selectedSymbols);
+      }
+      if (raw.enabled !== undefined) {
+        this._persistedEnabled = Boolean(raw.enabled);
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  saveState() {
+    if (!this.stateFile) return;
+    try {
+      fs.mkdirSync(path.dirname(this.stateFile), { recursive: true });
+      const tmp = `${this.stateFile}.tmp`;
+      const payload = {
+        enabled: Boolean(this.enabled),
+        autoStarted: Boolean(this.autoStarted),
+        autoReason: this.autoReason || null,
+        dedupe: Boolean(this.dedupe),
+        lastSource: this.lastSource || null,
+        selectedSymbols: this.getPinnedSymbols(),
+        updatedAt: new Date().toISOString(),
+      };
+      fs.writeFileSync(tmp, JSON.stringify(payload, null, 2), 'utf8');
+      fs.renameSync(tmp, this.stateFile);
+    } catch (err) {
+      this.lastError = err.message;
+    }
+  }
+
+  getPinnedSymbols() {
+    return this.selectedSymbols.length ? [...this.selectedSymbols] : [...DEFAULT_SELECTED_SYMBOLS];
+  }
+
+  setSelectedSymbols(symbols) {
+    this.selectedSymbols = normalizeSelectedSymbols(symbols);
+    this.saveState();
+    return this.getStatus();
+  }
+
+  setDedupe(dedupe) {
+    this.dedupe = Boolean(dedupe);
+    this.saveState();
+    return this.getStatus();
+  }
+
+  resumeOnBoot({ hasActive5PaisaConfig = false } = {}) {
+    this.loadState();
+    const shouldResume = this.lastSource === '5paisa' || Boolean(this._persistedEnabled) || Boolean(hasActive5PaisaConfig);
+    if (shouldResume) {
+      const reason = (this.lastSource === '5paisa' || hasActive5PaisaConfig)
+        ? 'auto_resume_5paisa_live'
+        : 'auto_resume_saved_state';
+      if (hasActive5PaisaConfig && !this.lastSource) this.lastSource = '5paisa';
+      return { resumed: true, status: this.start({ auto: true, reason }) };
+    }
+    return { resumed: false, status: this.getStatus() };
   }
 
   ensureTimer() {
@@ -116,8 +213,10 @@ class TickRecorder {
     this.enabled = true;
     this.autoStarted = Boolean(auto);
     this.autoReason = reason || (auto ? 'auto_5paisa_live' : 'manual');
+    this._persistedEnabled = true;
     this.lastError = null;
     this.ensureTimer();
+    this.saveState();
     return this.getStatus();
   }
 
@@ -125,13 +224,19 @@ class TickRecorder {
     this.enabled = false;
     this.autoStarted = false;
     this.autoReason = null;
+    this._persistedEnabled = false;
     await this.flush();
     this.stopTimer();
+    this.saveState();
     return this.getStatus();
   }
 
   markSourceSelected(source) {
     const clean = String(source || '').trim().toLowerCase();
+    if (clean) {
+      this.lastSource = clean;
+      this.saveState();
+    }
     if (clean === '5paisa' && !this.enabled) {
       return this.start({ auto: true, reason: 'auto_5paisa_live' });
     }
@@ -140,14 +245,22 @@ class TickRecorder {
 
   recordTick(tick) {
     if (!this.enabled || !tick || !Number.isFinite(Number(tick.ltp)) || Number(tick.ltp) <= 0) return false;
+    // Enforce independent tick-data symbol selection for spot indices (never follows Dashboard dropdown)
+    if (String(tick.exchType || '').toUpperCase() === 'C' && tick.symbol) {
+      const sym = String(tick.symbol).toUpperCase();
+      if (SUPPORTED_TICK_SYMBOL_SET.has(sym) && !this.selectedSymbols.includes(sym)) {
+        return false;
+      }
+    }
     if (this.bufferedLines >= MAX_QUEUED_LINES) {
       this.droppedCount += 1;
       return false;
     }
     if (this.dedupe && tick.token !== undefined) {
+      const dedupeKey = `${tick.exch || 'N'}:${tick.exchType || 'D'}:${tick.token}`;
       const sig = `${tick.ltp}|${tick.bid ?? ''}|${tick.ask ?? ''}|${tick.volume ?? ''}|${tick.bidSize ?? ''}|${tick.askSize ?? ''}`;
-      if (this.lastSigByToken.get(tick.token) === sig) return false;
-      this.lastSigByToken.set(tick.token, sig);
+      if (this.lastSigByToken.get(dedupeKey) === sig) return false;
+      this.lastSigByToken.set(dedupeKey, sig);
     }
 
     const nowMs = Date.now();
@@ -338,11 +451,16 @@ class TickRecorder {
   }
 
   getStatus() {
+    const selected = this.getPinnedSymbols();
     return {
       enabled: Boolean(this.enabled),
       autoStarted: Boolean(this.autoStarted),
       autoReason: this.autoReason,
       dedupe: Boolean(this.dedupe),
+      lastSource: this.lastSource || null,
+      selectedSymbols: selected,
+      pinnedSymbols: selected,
+      supportedSymbols: SUPPORTED_TICK_SYMBOLS,
       sessionTickCount: this.sessionTickCount,
       bufferedLines: this.bufferedLines,
       droppedCount: this.droppedCount,
@@ -358,6 +476,8 @@ const tickRecorder = new TickRecorder();
 module.exports = {
   TickRecorder,
   tickRecorder,
+  SUPPORTED_TICK_SYMBOLS,
+  DEFAULT_SELECTED_SYMBOLS,
   TICKS_ROOT,
   CSV_HEADER,
   CSV_HEADER_V1,
