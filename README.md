@@ -56,6 +56,7 @@ A local desktop decision-support workbench for **stocks, Nifty 50, Bank Nifty, a
 
 - Optional pre-trade guardrails cap same-day loss streaks, aggregate open-plus-new position risk, and equity drawdown; each is disabled at `0` until configured.
 - The server uses the NSE holiday calendar for session-hours checks and adjusts calculated option expiries to the prior trading day when required.
+- No new paper or live position is opened between 09:00 and 09:15 IST (pre-open session); exits and previews still work.
 - 5paisa fills are checked against the broker order book when available. Unconfirmed live fills and incomplete spread rollbacks appear as persistent reconciliation alerts in the dashboard.
 - Live open-position P&L uses the 5paisa derivative market feed for known ScripCodes, refreshes from the web client every 15 seconds when WebSocket ticks are unavailable, and retains the last confirmed mark rather than substituting a theoretical price when the live quote fails.
 - The dashboard's trade review reports realized R-multiples, expectancy, SQN, drawdown, and coaching cues. Its Monte Carlo panel bootstraps the user's closed-trade R-multiples; it is a scenario simulation, not a forecast.

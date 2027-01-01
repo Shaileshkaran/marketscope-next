@@ -36,6 +36,12 @@ function isNseMarketOpen(nowMs = Date.now()) {
   return minutesOfDay >= 555 && minutesOfDay <= 930;
 }
 
+// 09:00–09:15 IST is the pre-open session: no new positions may be taken.
+function isPreOpenWindow(nowMs = Date.now()) {
+  const { minutesOfDay } = toIstParts(nowMs);
+  return minutesOfDay >= 540 && minutesOfDay < 555;
+}
+
 function getCalendarStatus(nowMs = Date.now()) {
   const { dateKey, dayOfWeek } = toIstParts(nowMs);
   const holidayName = holidayMap[dateKey] || null;
@@ -52,4 +58,4 @@ function getCalendarStatus(nowMs = Date.now()) {
   };
 }
 
-module.exports = { getHolidayName, isNseHoliday, isNseTradingDay, isNseMarketOpen, getCalendarStatus };
+module.exports = { getHolidayName, isNseHoliday, isNseTradingDay, isNseMarketOpen, isPreOpenWindow, getCalendarStatus };

@@ -263,6 +263,14 @@ function isInsideMarketHoursIst(nowMs = Date.now()) {
   return nseCalendar.isNseMarketOpen(nowMs);
 }
 
+const PRE_OPEN_BLOCK_MSG = 'Risk block: no new positions during the 09:00–09:15 IST pre-open session.';
+
+function assertNotPreOpen(userId, configId, mode, customTs = null) {
+  if (!nseCalendar.isPreOpenWindow(customTs ? Date.parse(customTs) : Date.now())) return;
+  logTradeEvent(userId, { configId, mode, eventType: 'RISK_BLOCK', message: PRE_OPEN_BLOCK_MSG });
+  throw new Error(PRE_OPEN_BLOCK_MSG);
+}
+
 function resolveDualProfileForContext(cfg, ctxObj = null) {
   if (!cfg || !cfg.use_dual_profile_routing) {
     return {
@@ -2203,6 +2211,8 @@ async function openPosition(pythonBin, { userId, configId = null, mode = 'paper'
     throw new Error('Kill switch is active for this strategy. Reset kill switch before opening new positions.');
   }
 
+  if (!previewOnly) assertNotPreOpen(userId, cfg.id, cleanMode, customTs);
+
   if (cfg.enforce_square_off && isPastSquareOffIst(cfg.square_off_hhmm)) {
     const msg = `Risk block: past intraday square-off time (${cfg.square_off_hhmm} IST).`;
     logTradeEvent(userId, { configId: cfg.id, mode: cleanMode, eventType: 'RISK_BLOCK', message: msg });
@@ -2683,6 +2693,8 @@ async function openSpreadPosition(pythonBin, { userId, configId = null, mode = '
   if (cfg.kill_switch) {
     throw new Error('Kill switch is active for this strategy. Reset kill switch before opening new spreads.');
   }
+
+  assertNotPreOpen(userId, cfg.id, cleanMode, customTs);
 
   if (cfg.enforce_square_off && !customTs && isPastSquareOffIst(cfg.square_off_hhmm)) {
     const msg = `Risk block: past intraday square-off time (${cfg.square_off_hhmm} IST).`;
@@ -3984,6 +3996,17 @@ async function evaluateAndMaybeEnterConfig(pythonBin, cfg, { overrideSpot = null
       if (closedAny) return { action: 'PROTECTIVE_EXIT', side: protSide, sig };
     }
     return { action: 'HOLD', sig };
+  }
+  // Checked here too so auto mode neither flips positions nor logs an error on every tick.
+  if (nseCalendar.isPreOpenWindow()) {
+    pendingSignalByConfig.delete(cfg.id);
+    pendingDirectionFlipByConfig.delete(cfg.id);
+    const preOpenSig = { ...sig, action: 'HOLD', signal_kind: 'PRE_OPEN_BLOCK', reason: PRE_OPEN_BLOCK_MSG };
+    db.run(
+      `UPDATE auto_configs SET last_signal = ?, updated_at = ? WHERE id = ?`,
+      [JSON.stringify(preOpenSig), new Date().toISOString(), cfg.id]
+    );
+    return { action: 'PRE_OPEN_BLOCK', sig: preOpenSig };
   }
   if (cfg.enforce_square_off && isPastEntryCutoffIst(cfg.square_off_hhmm, 45)) {
     pendingSignalByConfig.delete(cfg.id);
