@@ -1150,8 +1150,10 @@ app.post('/api/auto/toggle', requireAuth, tradeLimiter, (req, res) => {
   let updatedConfig;
   let pausedCount = 0;
   if (enabled) {
+    tickRecorder.markSourceSelected(cfg.data_source);
     const activation = trading.activateAutomationConfig(req.user.id, cfg.id, { resetKill });
     if (!activation) return res.status(404).json({ error: 'Strategy config not found.' });
+    trading.syncWsSubscriptions();
     updatedConfig = activation.config;
     pausedCount = activation.pausedCount;
   } else {
@@ -1965,6 +1967,7 @@ app.post('/api/ticks/toggle', requireAuth, async (req, res) => {
     const status = enabled
       ? tickRecorder.start({ auto: false, reason: 'manual' })
       : await tickRecorder.stop();
+    trading.syncWsSubscriptions();
     res.json({ ok: true, recorder: status, files: tickRecorder.listFiles(120) });
   } catch (err) {
     res.status(400).json({ ok: false, error: err.message });
@@ -2630,6 +2633,7 @@ app.post('/api/analyze', requireAuth, async (req, res) => {
   let userScopedCache = false;
   if (cleanSource === '5paisa') {
     tickRecorder.markSourceSelected('5paisa');
+    trading.syncWsSubscriptions();
     if (req.entitlements.isOwner) {
       const resolved = resolveOwner5PaisaCredentials(req.user.id);
       analyzeEnv = build5PaisaChildEnv(resolved.creds, { allowHostEnv: true, source: resolved.source });

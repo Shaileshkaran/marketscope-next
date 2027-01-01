@@ -83,8 +83,9 @@ class TickRecorder {
     this.autoStarted = false;
     this.autoReason = null;
     this.dedupe = true;
+    this.pinnedSymbols = new Set(['^NSEI', '^NSEBANK', 'FINNIFTY']);
     this.buffers = new Map(); // filePath -> string[]
-    this.lastSigByToken = new Map(); // token -> "ltp|bid|ask|vol|bidSize|askSize"
+    this.lastSigByToken = new Map(); // "exch:exchType:token" -> "ltp|bid|ask|vol|bidSize|askSize"
     this.fileSchemaCache = new Map(); // filePath -> "v1" | "v2"
     this.sessionTickCount = 0;
     this.droppedCount = 0;
@@ -93,6 +94,10 @@ class TickRecorder {
     this.lastError = null;
     this.flushTimer = null;
     this.flushing = false;
+  }
+
+  getPinnedSymbols() {
+    return Array.from(this.pinnedSymbols);
   }
 
   ensureTimer() {
@@ -145,9 +150,10 @@ class TickRecorder {
       return false;
     }
     if (this.dedupe && tick.token !== undefined) {
+      const dedupeKey = `${tick.exch || 'N'}:${tick.exchType || 'D'}:${tick.token}`;
       const sig = `${tick.ltp}|${tick.bid ?? ''}|${tick.ask ?? ''}|${tick.volume ?? ''}|${tick.bidSize ?? ''}|${tick.askSize ?? ''}`;
-      if (this.lastSigByToken.get(tick.token) === sig) return false;
-      this.lastSigByToken.set(tick.token, sig);
+      if (this.lastSigByToken.get(dedupeKey) === sig) return false;
+      this.lastSigByToken.set(dedupeKey, sig);
     }
 
     const nowMs = Date.now();
@@ -343,6 +349,7 @@ class TickRecorder {
       autoStarted: Boolean(this.autoStarted),
       autoReason: this.autoReason,
       dedupe: Boolean(this.dedupe),
+      pinnedSymbols: this.getPinnedSymbols(),
       sessionTickCount: this.sessionTickCount,
       bufferedLines: this.bufferedLines,
       droppedCount: this.droppedCount,

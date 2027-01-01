@@ -4546,6 +4546,15 @@ function syncWsSubscriptions() {
     // Always track NIFTY 50 spot when the WS feed is active so dashboard & triggers stay live
     items.push(KNOWN_INDEX_SCRIPS['^NSEI']);
 
+    // When tick recording is active, keep pinned benchmark indices subscribed so
+    // switching stocks/indices in the UI or auto_configs never drops their tick streams.
+    if (tickRecorder.enabled && typeof tickRecorder.getPinnedSymbols === 'function') {
+      for (const pinnedSym of tickRecorder.getPinnedSymbols()) {
+        const idx = KNOWN_INDEX_SCRIPS[String(pinnedSym || '').toUpperCase()];
+        if (idx) items.push(idx);
+      }
+    }
+
     const enabledCfgs = db.all(
       `SELECT DISTINCT symbol FROM auto_configs WHERE is_enabled = 1 AND kill_switch = 0 AND arena_tag IS NULL`
     );
