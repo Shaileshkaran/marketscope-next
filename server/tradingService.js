@@ -4,6 +4,7 @@ const db = require('./db');
 const { CONFIG } = require('./config');
 const { generateId, sanitizeSymbol } = require('./security');
 const nseCalendar = require('./nseCalendar');
+const firstBreakout = require('./firstBreakout');
 const {
   getDecryptedBrokerCredentials,
   getUserExecutionBroker,
@@ -2337,15 +2338,23 @@ async function openPosition(pythonBin, { userId, configId = null, mode = 'paper'
   const contract = evalRes.recommended_contract;
   const optionType = forceOptionType || contract.option_type;
   const sizing = evalRes.sizing || {};
-  const effectiveLots = (cfg.use_vol_sizing && Number(sizing.recommended_lots) >= 1)
+  const isBreakout = firstBreakout.isFirstBreakout(cfg);
+  if (isBreakout && cleanMode === 'live' && evalRes.option_analysis?.ltp_source !== 'chain') {
+    const msg = 'Live data guard blocked order: no live option-chain price for the selected contract.';
+    logTradeEvent(userId, { configId: cfg.id, mode: cleanMode, eventType: 'DATA_SOURCE_BLOCK', message: msg });
+    throw new Error(msg);
+  }
+  const effectiveLots = isBreakout ? firstBreakout.RULES.lots : (cfg.use_vol_sizing && Number(sizing.recommended_lots) >= 1)
     ? Math.max(1, Math.min(Number(cfg.lots), Math.floor(Number(sizing.recommended_lots))))
     : Number(cfg.lots);
   const dualProf = resolveDualProfileForContext(cfg, evalRes);
   const baseCfgSlPct = dualProf.active ? dualProf.stop_loss_pct : Number(cfg.stop_loss_pct);
   const baseCfgTgtPct = dualProf.active ? dualProf.target_pct : Number(cfg.target_pct);
-  const effectiveSlPct = (cfg.use_vol_sizing && Number(sizing.effective_stop_loss_pct) >= 2)
-    ? Number(sizing.effective_stop_loss_pct)
-    : baseCfgSlPct;
+  const effectiveSlPct = isBreakout
+    ? round2(Math.min(100, (firstBreakout.RULES.stopPts / Math.max(0.05, Number(contract.ltp || 0))) * 100))
+    : (cfg.use_vol_sizing && Number(sizing.effective_stop_loss_pct) >= 2)
+      ? Number(sizing.effective_stop_loss_pct)
+      : baseCfgSlPct;
   const effectiveTgtPct = (cfg.use_vol_sizing && Number(sizing.effective_target_pct) >= 5)
     ? Number(sizing.effective_target_pct)
     : baseCfgTgtPct;
@@ -2426,7 +2435,9 @@ async function openPosition(pythonBin, { userId, configId = null, mode = 'paper'
     });
   }
   const fees = Number(orderRes.fees || 0);
-  const slPrice = round2(Math.max(0.5, fillPrice * (1 - effectiveSlPct / 100)));
+  const slPrice = round2(Math.max(0.5, isBreakout
+    ? fillPrice - firstBreakout.RULES.stopPts
+    : fillPrice * (1 - effectiveSlPct / 100)));
   const tgtPrice = round2(fillPrice * (1 + effectiveTgtPct / 100));
   const now = customTs || new Date().toISOString();
   const posId = generateId('pos');
@@ -3359,6 +3370,25 @@ async function applyPositionPriceUpdateAndCheckExits(pythonBin, pos, cfg, {
   }
 
   let stopLoss = Number(pos.stop_loss_price);
+  // First-breakout positions use only the points stop/trail and square-off; all other exit rules are skipped.
+  const isBreakout = firstBreakout.isFirstBreakout(cfg);
+  if (isBreakout) {
+    const trailed = round2(highest - firstBreakout.RULES.trailPts);
+    if (trailed > stopLoss) {
+      stopLoss = trailed;
+      const prevLogged = lastLoggedTrailSlByPos.get(pos.id);
+      if (!prevLogged || stopLoss - prevLogged.sl >= 1.0) {
+        lastLoggedTrailSlByPos.set(pos.id, { sl: stopLoss, runner: false });
+        logTradeEvent(userId, {
+          configId: pos.config_id,
+          positionId: pos.id,
+          mode,
+          eventType: 'TRAIL_SL',
+          message: `Trailed SL up for ${pos.contract_symbol} to ₹${stopLoss.toFixed(2)} (high ₹${highest.toFixed(2)} − ${firstBreakout.RULES.trailPts} pts)`,
+        });
+      }
+    }
+  }
   const profitPct = ((ltp - entryPx) / Math.max(0.01, entryPx)) * 100;
   const peakProfitPct = ((highest - entryPx) / Math.max(0.01, entryPx)) * 100;
   let posEntryCtx = null;
@@ -3375,7 +3405,7 @@ async function applyPositionPriceUpdateAndCheckExits(pythonBin, pos, cfg, {
   let runnerActive = false;
   let runnerTrailNote = '';
   const runnerArmPct = Math.max(18, cfgTargetPct * 0.75);
-  if (cfg && (peakProfitPct >= runnerArmPct || ltp >= Number(pos.target_price)) && cfg.last_signal) {
+  if (cfg && !isBreakout && (peakProfitPct >= runnerArmPct || ltp >= Number(pos.target_price)) && cfg.last_signal) {
     let lastSig = null;
     try { lastSig = JSON.parse(cfg.last_signal); } catch { lastSig = null; }
     const sigAgeMin = cfg.last_run_at ? (Date.parse(now) - Date.parse(cfg.last_run_at)) / 60000 : 0;
@@ -3402,7 +3432,7 @@ async function applyPositionPriceUpdateAndCheckExits(pythonBin, pos, cfg, {
 
   // Profit-activated Stepped Trailing SL with breakeven floor (+1% normally, +10% in Trend-Runner mode).
   // In Trend-Runner mode keep a wider 12-20% trail so minor intraday bounces don't shake out a big trend leg.
-  if (cfg && (cfgTrailPct > 0 || runnerActive) && highest > entryPx && (peakProfitPct >= trailArmPct || runnerActive)) {
+  if (cfg && !isBreakout && (cfgTrailPct > 0 || runnerActive) && highest > entryPx && (peakProfitPct >= trailArmPct || runnerActive)) {
     const baseTrailPct = cfgTrailPct > 0 ? cfgTrailPct : 16;
     const effTrailPct = runnerActive
       ? Math.max(12, Math.min(20, baseTrailPct))
@@ -3441,7 +3471,8 @@ async function applyPositionPriceUpdateAndCheckExits(pythonBin, pos, cfg, {
     ? round2(((peakPnl - executableUnrealizedPnl) / peakPnl) * 100)
     : null;
   const pnlDropTriggered = (
-    !runnerActive
+    !isBreakout
+    && !runnerActive
     && pnlDropLimitPct > 0
     && peakPnl > 0
     && peakProfitPct >= profitLockArmPct
@@ -3458,7 +3489,8 @@ async function applyPositionPriceUpdateAndCheckExits(pythonBin, pos, cfg, {
   const smoothedRes = cfg?.smoothed_resistance !== null && cfg?.smoothed_resistance !== undefined ? Number(cfg.smoothed_resistance) : null;
   const boBufPts = cfg ? Number(cfg.breakout_buffer_pts || 15) : 15;
   const peInvalidatedBySpotBreakout = (
-    pos.option_type === 'PE'
+    !isBreakout
+    && pos.option_type === 'PE'
     && smoothedRes !== null
     && smoothedRes > 0
     && cfg
@@ -3488,7 +3520,7 @@ async function applyPositionPriceUpdateAndCheckExits(pythonBin, pos, cfg, {
       reason: `${tag}${runnerActive ? 'Runner Trailing ' : ''}Stop-Loss hit (₹${ltp.toFixed(2)} <= ₹${stopLoss.toFixed(2)})`,
       eventType: 'SL_HIT',
     };
-  } else if (ltp >= Number(pos.target_price) && !runnerActive) {
+  } else if (ltp >= Number(pos.target_price) && !runnerActive && !isBreakout) {
     exitSpec = {
       reason: `${tag}Target hit (₹${ltp.toFixed(2)} >= ₹${Number(pos.target_price).toFixed(2)})`,
       eventType: 'TARGET_HIT',
@@ -3953,6 +3985,128 @@ async function testUserBroker(pythonBin, userId, broker = null) {
   return { ...res, broker: targetBroker, source };
 }
 
+function getBreakoutAttemptToday(cfg) {
+  return db.get(
+    `SELECT message, created_at FROM trade_events
+     WHERE config_id = ? AND mode = ? AND event_type = ? AND created_at LIKE ? ORDER BY created_at DESC LIMIT 1`,
+    [cfg.id, cfg.mode, firstBreakout.ATTEMPT_EVENT, `${new Date().toISOString().slice(0, 10)}%`]
+  ) || null;
+}
+
+async function enterFirstBreakout(pythonBin, cfg, sig, nowMs = Date.now()) {
+  const signal = firstBreakout.detectBreakout(sig.intraday_bars, nowMs);
+  const finish = (action, reason) => {
+    const out = {
+      ...sig,
+      action: action.startsWith('BUY_') ? action : 'HOLD',
+      signal_kind: firstBreakout.STRATEGY,
+      reason,
+    };
+    db.run(
+      'UPDATE auto_configs SET last_signal = ?, updated_at = ? WHERE id = ?',
+      [JSON.stringify(out), new Date().toISOString(), cfg.id]
+    );
+    return { action, sig: out };
+  };
+
+  if (cfg.mode === 'live') {
+    const blocked = getLiveSimulatedDataBlockReason(sig, cfg);
+    if (blocked) return finish('DATA_SOURCE_BLOCK', blocked);
+  }
+  if (getBreakoutAttemptToday(cfg)) {
+    return finish('DONE_FOR_TODAY', 'Today\'s one entry attempt has been used. If no trade shows, the order failed or is unconfirmed: check the event log and your broker.');
+  }
+  if (!signal.side) return finish('HOLD', signal.reason);
+  const openRow = db.get(
+    `SELECT id FROM positions WHERE user_id = ? AND mode = ? AND status = 'OPEN' LIMIT 1`,
+    [cfg.user_id, cfg.mode]
+  );
+  if (openRow) return finish('ALREADY_OPEN', `Breakout seen but a ${cfg.mode} position is already open. ${signal.reason}`);
+
+  // Claimed before the first await so concurrent ticks, or an order that times out, can never place a second order.
+  logTradeEvent(cfg.user_id, {
+    configId: cfg.id,
+    mode: cfg.mode,
+    eventType: firstBreakout.ATTEMPT_EVENT,
+    message: `First-breakout ${signal.side} attempt: ${signal.reason}`,
+  });
+  await openPosition(pythonBin, {
+    userId: cfg.user_id,
+    configId: cfg.id,
+    mode: cfg.mode,
+    forceOptionType: signal.side,
+    customReason: `FIRST_BREAKOUT_30M ${signal.reason}`,
+    liveSpot: sig.spot,
+  });
+  return finish(`BUY_${signal.side}`, signal.reason);
+}
+
+function findFirstBreakoutConfig(userId) {
+  return db.get(
+    'SELECT * FROM auto_configs WHERE user_id = ? AND strategy_mode = ? AND arena_tag IS NULL LIMIT 1',
+    [userId, firstBreakout.STRATEGY]
+  ) || null;
+}
+
+/** Create or reset the dedicated config with the fixed rules. Does not start it. */
+function upsertFirstBreakoutConfig(userId, mode) {
+  const cleanMode = mode === 'live' ? 'live' : 'paper';
+  const { RULES } = firstBreakout;
+  ensureDefaultConfig(userId);
+  const now = new Date().toISOString();
+  let row = findFirstBreakoutConfig(userId);
+  if (!row) {
+    const id = generateId('cfg');
+    db.run(
+      `INSERT INTO auto_configs (id, user_id, name, symbol, mode, strategy_mode, is_enabled, kill_switch, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, 0, 0, ?, ?)`,
+      [id, userId, RULES.name, RULES.symbol, cleanMode, firstBreakout.STRATEGY, now, now]
+    );
+    row = { id };
+  }
+  db.run(
+    `UPDATE auto_configs SET
+       name = ?, symbol = ?, mode = ?, option_type = 'AUTO', strike_mode = 'ATM', selected_strike = NULL, selected_expiry = '',
+       lots = ?, lot_size = ?, stop_loss_pct = 20, target_pct = 500, trailing_sl_pct = 0, pnl_drop_exit_pct = 0,
+       enable_direction_flip = 0, max_trades_per_session = 8, square_off_hhmm = ?, enforce_square_off = 1,
+       use_news_filter = 0, use_regime_filter = 0, use_meta_labeling = 0, use_triple_barrier = 0, use_vol_sizing = 0,
+       use_self_learning = 0, auto_apply_learning = 0, use_dual_profile_routing = 0, use_microstructure_gate = 0,
+       max_open_positions = 1, max_daily_loss = ?, max_daily_profit = 0, cooldown_minutes = 0,
+       data_source = '5paisa', execution_broker = '5paisa', updated_at = ?
+     WHERE id = ? AND user_id = ?`,
+    [RULES.name, RULES.symbol, cleanMode, RULES.lots, RULES.lotSize, RULES.squareOff, RULES.maxDailyLoss, now, row.id, userId]
+  );
+  return db.get('SELECT * FROM auto_configs WHERE id = ?', [row.id]);
+}
+
+/** Saves the fixed rules when the strategy is picked. A running strategy is left untouched. */
+function saveFirstBreakoutConfig(userId, mode) {
+  const row = findFirstBreakoutConfig(userId);
+  return row?.is_enabled ? row : upsertFirstBreakoutConfig(userId, mode);
+}
+
+function getFirstBreakoutStatus(userId) {
+  const cfg = findFirstBreakoutConfig(userId);
+  if (!cfg) return { rules: firstBreakout.RULES, config: null, attemptToday: null, openPosition: null, lastError: null };
+  // Only errors newer than the last successful market check are still relevant.
+  const lastError = db.get(
+    `SELECT message, created_at FROM trade_events
+     WHERE config_id = ? AND event_type = 'ERROR' AND created_at > ? ORDER BY created_at DESC LIMIT 1`,
+    [cfg.id, cfg.last_run_at || cfg.updated_at]
+  );
+  return {
+    rules: firstBreakout.RULES,
+    lastError: lastError || null,
+    config: formatConfig(cfg),
+    attemptToday: getBreakoutAttemptToday(cfg),
+    openPosition: db.get(
+      `SELECT contract_symbol, mode, entry_price, current_price, stop_loss_price, unrealized_pnl
+       FROM positions WHERE user_id = ? AND config_id = ? AND status = 'OPEN' LIMIT 1`,
+      [userId, cfg.id]
+    ) || null,
+  };
+}
+
 async function evaluateAndMaybeEnterConfig(pythonBin, cfg, { overrideSpot = null, liveSpot = null, fromWsTick = false } = {}) {
   const sig = await evaluateConfig(pythonBin, cfg.user_id, cfg.id, {
     overrideSpot,
@@ -3963,6 +4117,7 @@ async function evaluateAndMaybeEnterConfig(pythonBin, cfg, { overrideSpot = null
   if (sig._abortedByPause) {
     return { action: 'PAUSED', sig };
   }
+  if (firstBreakout.isFirstBreakout(cfg)) return enterFirstBreakout(pythonBin, cfg, sig);
   const isSpreadAction = ['SELL_CALL_SPREAD', 'SELL_PUT_SPREAD', 'SELL_IRON_CONDOR'].includes(sig.action);
   if (sig.action !== 'BUY_CE' && sig.action !== 'BUY_PE' && !isSpreadAction) {
     pendingSignalByConfig.delete(cfg.id);
@@ -5587,6 +5742,11 @@ function getMicrostructureStatus({ symbol = null, token = null } = {}) {
 
 module.exports = {
   runTimeMachine,
+  upsertFirstBreakoutConfig,
+  saveFirstBreakoutConfig,
+  getFirstBreakoutStatus,
+  findFirstBreakoutConfig,
+  enterFirstBreakout,
   runAutoTrader,
   ensureDefaultConfig,
   sanitizeConfigInput,

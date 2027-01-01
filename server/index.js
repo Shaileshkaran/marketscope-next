@@ -950,6 +950,54 @@ app.get('/api/auto/contracts', requireAuth, async (req, res) => {
   }
 });
 
+app.get('/api/auto/first-breakout', requireAuth, (req, res) => {
+  res.json({ ok: true, ...trading.getFirstBreakoutStatus(req.user.id) });
+});
+
+app.post('/api/auto/first-breakout', requireAuth, tradeLimiter, (req, res) => {
+  try {
+    const mode = req.body?.mode === 'live' ? 'live' : 'paper';
+    // start:false only stores the fixed rules (used when the strategy is picked in the selector).
+    if (req.body?.start === false) {
+      const saved = trading.saveFirstBreakoutConfig(req.user.id, mode === 'live' && req.entitlements.canLiveTrade ? 'live' : 'paper');
+      const status = trading.getFirstBreakoutStatus(req.user.id);
+      return res.json({ ok: true, ...status, configId: saved.id });
+    }
+    const existing = trading.findFirstBreakoutConfig(req.user.id);
+    if (existing?.kill_switch) {
+      return res.status(400).json({ error: 'Kill switch is active. Reset it before resuming automation.' });
+    }
+    if (mode === 'live') {
+      if (!req.entitlements.canLiveTrade) {
+        return res.status(403).json({
+          error: 'Live trading has not been enabled for your account yet. Ask an Admin to grant Live Broker access.',
+          code: 'LIVE_ACCESS_REQUIRED',
+        });
+      }
+      if (!trading.resolveUserLiveOrderContext(req.user.id, '5paisa').creds) {
+        return res.status(400).json({ error: 'Configure your 5PAISA broker credentials in Account → My Broker before starting live automation.' });
+      }
+    }
+    const ds = getUserDataSourceState(req.entitlements, req.user.id);
+    const dsCheck = validateRequestedDataSource(req.entitlements, '5paisa', ds.shared, ds.defaultSource, ds.userVerifiedBrokers);
+    if (!dsCheck.ok || dsCheck.source !== '5paisa') {
+      return res.status(400).json({ error: dsCheck.error || 'This strategy needs verified 5paisa market data.', code: dsCheck.code });
+    }
+
+    const cfg = trading.upsertFirstBreakoutConfig(req.user.id, mode);
+    const activation = trading.activateAutomationConfig(req.user.id, cfg.id);
+    trading.logTradeEvent(req.user.id, {
+      configId: cfg.id,
+      mode,
+      eventType: 'SIGNAL',
+      message: `First 30m Breakout STARTED (${mode.toUpperCase()}).${activation.pausedCount ? ` Paused ${activation.pausedCount} other ${mode} watcher(s).` : ''}`,
+    });
+    res.json({ ok: true, pausedCount: activation.pausedCount, ...trading.getFirstBreakoutStatus(req.user.id) });
+  } catch (err) {
+    res.status(err.statusCode || 400).json({ ok: false, error: err.message });
+  }
+});
+
 app.post('/api/auto/config', requireAuth, tradeLimiter, (req, res) => {
   try {
     const configId = req.body?.id || null;
@@ -957,6 +1005,9 @@ app.post('/api/auto/config', requireAuth, tradeLimiter, (req, res) => {
       ? db.get('SELECT * FROM auto_configs WHERE id = ? AND user_id = ?', [configId, req.user.id])
       : trading.ensureDefaultConfig(req.user.id);
     if (!existing) return res.status(404).json({ error: 'Strategy config not found.' });
+    if (existing.strategy_mode === 'FIRST_BREAKOUT_30M' || req.body?.strategyMode === 'FIRST_BREAKOUT_30M') {
+      return res.status(400).json({ error: 'First 30m Breakout has fixed rules. Pick it in the Strategy Selector to start or stop it.' });
+    }
 
     const clean = trading.sanitizeConfigInput(req.body || {}, existing);
     if (clean.mode === 'live' && !req.entitlements.canLiveTrade) {

@@ -64,6 +64,16 @@ A local desktop decision-support workbench for **stocks, Nifty 50, Bank Nifty, a
 - Manual CE/PE entries now show a backend pre-trade preview of the selected contract, quote source/evaluation time, quantity, premium outlay, stop/target, estimated round-trip fees, and risk-gate results. Confirming submits through the normal live validation and idempotent order path; previews are estimates, not guaranteed fills.
 - Manual single-position submissions accept an `Idempotency-Key` header so a retry can return the original result instead of placing a duplicate order.
 
+### First 30m Breakout (Strategy Selector)
+
+A separate fixed-rule strategy. Pick its card in **Strategy Selector & Trade Entry** (or in the Automation tab's Strategy Mode): the fixed values are saved to its own automation config without starting it. Start it in Paper or Live mode from Trade Entry or the Automation tab. It needs verified 5paisa market data.
+
+- NIFTY, 1 lot, ATM, nearest expiry. Buys CE (PE) when a completed 5-minute candle closes above (below) the high (low) of the previous six candles. Signal candles run from 09:45 to before 15:00 IST.
+- Stop 20 premium points below the fill, trailing 30 points below the highest premium seen. No target or profit lock. Square-off at 15:15.
+- One entry attempt per day per mode, including a failed or unconfirmed order. New entries are blocked after a ₹1,500 daily loss.
+- The stop is monitored by this app; no stop order is sent to the broker. The machine must stay awake and connected while a position is open.
+- Starting it pauses other watchers in the same mode. A server restart stops it.
+
 ---
 
 ## Desktop Installation
