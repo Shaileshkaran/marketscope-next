@@ -2050,6 +2050,135 @@ app.post('/api/ticks/analyze', requireAuth, async (req, res) => {
   }
 });
 
+const REPLAY_STRATEGIES_CLI = path.join(CONFIG.rootDir, 'engine', 'replay_strategies.py');
+
+function runTickReplayPython(cliArgs, timeoutMs = 30000) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(PYTHON_BIN || 'python3', [REPLAY_STRATEGIES_CLI, ...cliArgs], {
+      cwd: CONFIG.rootDir,
+      env: buildPythonEnv(),
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    const timer = setTimeout(() => {
+      try { child.kill('SIGKILL'); } catch { /* ignore */ }
+      reject(new Error('Strategy replay timed out. Reduce grid size or try a single strategy.'));
+    }, timeoutMs);
+    child.stdout.on('data', (c) => { stdout += c.toString('utf8'); });
+    child.stderr.on('data', (c) => { stderr += c.toString('utf8'); });
+    child.on('error', (err) => { clearTimeout(timer); reject(err); });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      if (stdout.trim()) {
+        try {
+          const parsed = JSON.parse(stdout);
+          if (!parsed.ok || (code !== 0 && parsed.error)) {
+            return reject(new Error(parsed.error || 'Strategy replay failed.'));
+          }
+          return resolve(parsed);
+        } catch (err) {
+          return reject(new Error(`Invalid replay output: ${err.message}`));
+        }
+      }
+      return reject(new Error(stderr.trim() || `replay_strategies exited with code ${code}`));
+    });
+  });
+}
+
+app.post('/api/ticks/replay', requireAuth, async (req, res) => {
+  const startedAt = Date.now();
+  try {
+    await tickRecorder.flush();
+    const body = req.body || {};
+    const cliArgs = ['--json-stdout'];
+    let sourceMeta = {};
+
+    const simulate = Boolean(body.simulate);
+    if (simulate) {
+      const allowedScenarios = new Set(['staircase', 'range', 'reversal', 'trend_down']);
+      const scenario = allowedScenarios.has(String(body.scenario || '')) ? String(body.scenario) : 'staircase';
+      cliArgs.push('--simulate', '--scenario', scenario);
+      sourceMeta = { simulate: true, scenario };
+    } else {
+      const { resolved, date, file } = tickRecorder.resolveSafeTickPath(body.date, body.file);
+      cliArgs.push('--file', resolved);
+      sourceMeta = { simulate: false, date, file };
+    }
+
+    const numArg = (flag, val, lo, hi) => {
+      if (val === undefined || val === null || val === '') return;
+      const n = Number(val);
+      if (!Number.isFinite(n)) return;
+      cliArgs.push(flag, String(Math.min(hi, Math.max(lo, n))));
+    };
+    const intArg = (flag, val, lo, hi) => {
+      if (val === undefined || val === null || val === '') return;
+      const n = Number.parseInt(val, 10);
+      if (!Number.isFinite(n)) return;
+      cliArgs.push(flag, String(Math.min(hi, Math.max(lo, n))));
+    };
+    const gridArg = (flag, raw) => {
+      if (!raw) return;
+      const cleaned = String(raw)
+        .split(',')
+        .map((x) => Number(x.trim()))
+        .filter((n) => Number.isFinite(n) && n >= 0 && n <= 500)
+        .slice(0, 8);
+      if (cleaned.length) cliArgs.push(flag, cleaned.join(','));
+    };
+
+    const allowedStrat = new Set([
+      'ALL', 'AUTO_SWITCH_CE_PE', 'BREAKOUT_BUY_CE', 'REJECTION_BUY_PE',
+      'REGIME_ADAPTIVE', 'ML_META_STRATEGY', 'CREDIT_SPREAD',
+      'IRON_CONDOR_RANGE', 'FIRST_BREAKOUT_30M',
+    ]);
+    const strat = String(body.strategy || 'ALL').toUpperCase().trim();
+    cliArgs.push('--strategy', allowedStrat.has(strat) ? strat : 'ALL');
+
+    const allowedProf = new Set(['ALL', 'CONSERVATIVE', 'NEUTRAL', 'AGGRESSIVE']);
+    const prof = String(body.profile || 'ALL').toUpperCase().trim();
+    cliArgs.push('--profile', allowedProf.has(prof) ? prof : 'ALL');
+
+    const allowedStrike = new Set(['ATM', 'ITM1', 'OTM1', 'OTM2']);
+    const strikeMode = String(body.strikeMode || 'ATM').toUpperCase().trim();
+    if (allowedStrike.has(strikeMode)) cliArgs.push('--strike-mode', strikeMode);
+
+    cliArgs.push('--symbol', sanitizeSymbol(body.symbol || '^NSEI'));
+    intArg('--bar-min', body.barMin, 1, 60);
+    intArg('--lots', body.lots, 1, 50);
+    numArg('--iv', body.iv, 0.05, 1.5);
+    numArg('--dte', body.dte, 0.5, 45);
+    numArg('--sl-pct', body.slPct, 2, 95);
+    numArg('--tgt-pct', body.tgtPct, 5, 500);
+    numArg('--trail-pct', body.trailPct, 0, 80);
+    numArg('--profit-lock-arm-pct', body.profitLockArmPct, 0, 100);
+    numArg('--profit-lock-drop-pct', body.profitLockDropPct, 0, 95);
+    numArg('--bo-pts', body.boPts, 0, 200);
+    numArg('--rej-pts', body.rejPts, 0, 200);
+    intArg('--min-score', body.minScore, 0, 3);
+    intArg('--max-trades', body.maxTrades, 1, 30);
+    numArg('--wing-width', body.wingWidth, 50, 1000);
+    numArg('--spread-tgt-pct', body.spreadTgtPct, 10, 95);
+    numArg('--spread-sl-mult', body.spreadSlMult, 1.2, 5.0);
+    intArg('--top', body.top, 1, 30);
+
+    gridArg('--grid-sl', body.gridSl);
+    gridArg('--grid-tgt', body.gridTgt);
+    gridArg('--grid-bo', body.gridBo);
+    gridArg('--grid-profit-lock', body.gridProfitLock);
+
+    const result = await pythonGate.run(() => runTickReplayPython(cliArgs));
+    return res.json({
+      ...result,
+      ...sourceMeta,
+      elapsed_ms: Date.now() - startedAt,
+    });
+  } catch (err) {
+    return res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
 // ============================================================
 // Admin Routes (self-hosted owner management)
 // ============================================================

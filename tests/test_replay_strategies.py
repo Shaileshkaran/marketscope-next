@@ -68,6 +68,35 @@ class TestReplayStrategies(unittest.TestCase):
         ])
         self.assertEqual(rc, 0)
 
+    def test_json_stdout_compare_and_sweep(self) -> None:
+        import io
+        from contextlib import redirect_stdout
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = main(["--simulate", "--scenario", "staircase", "--json-stdout"])
+        self.assertEqual(rc, 0)
+        payload = json.loads(buf.getvalue())
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["mode"], "compare")
+        self.assertEqual(len(payload["summaries"]), len(ALL_STRATEGY_RUNS))
+        self.assertIn("bars", payload["meta"])
+
+        buf2 = io.StringIO()
+        with redirect_stdout(buf2):
+            rc2 = main([
+                "--simulate", "--scenario", "range",
+                "--strategy", "AUTO_SWITCH_CE_PE", "--profile", "NEUTRAL",
+                "--grid-sl", "15,25", "--grid-tgt", "25,40",
+                "--top", "3", "--json-stdout",
+            ])
+        self.assertEqual(rc2, 0)
+        sweep = json.loads(buf2.getvalue())
+        self.assertTrue(sweep["ok"])
+        self.assertEqual(sweep["mode"], "sweep")
+        self.assertEqual(sweep["total_runs"], 4)
+        self.assertEqual(len(sweep["summaries"]), 3)
+
 
 if __name__ == "__main__":
     unittest.main()

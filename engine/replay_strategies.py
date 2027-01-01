@@ -1070,6 +1070,7 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     p.add_argument("--no-trades", action="store_true", help="Hide individual trade log (leaderboard only).")
     p.add_argument("--export-csv", type=str, default=None)
     p.add_argument("--export-json", type=str, default=None)
+    p.add_argument("--json-stdout", action="store_true", help="Emit JSON result directly to stdout (for API integration).")
     return p.parse_args(argv)
 
 
@@ -1127,30 +1128,106 @@ def main(argv: Optional[list[str]] = None) -> int:
     args = parse_args(argv)
     params = _build_params(args)
 
+    def _fail(msg: str) -> int:
+        if args.json_stdout:
+            print(json.dumps({"ok": False, "error": msg}))
+        else:
+            print(msg, file=sys.stderr)
+        return 1
+
     if args.simulate:
         ticks = simulate_session_ticks(scenario=args.scenario)
-        source_label = f"SIMULATED ({args.scenario}, {len(ticks)} ticks)"
+        source_label = f"SIMULATED ({args.scenario})"
     else:
         fp = Path(args.file) if args.file else find_latest_tick_file(args.date, args.symbol)
         if not fp or not fp.exists():
-            print("No tick CSV found. Pass --file <path> or --simulate to run on a synthetic session.", file=sys.stderr)
-            return 1
+            return _fail("No tick CSV found. Pass --file <path> or --simulate to run on a synthetic session.")
         ticks = load_ticks(fp, market_hours_only=True)
         if not ticks:
             ticks = load_ticks(fp, market_hours_only=False)
-        source_label = f"{fp} ({len(ticks)} ticks)"
+        source_label = fp.name
 
     bars = build_bars(ticks, params.bar_minutes)
     if len(bars) < 3:
-        print(f"Not enough bars ({len(bars)}) from {source_label} to replay strategies.", file=sys.stderr)
-        return 1
+        return _fail(f"Not enough bars ({len(bars)}) from {source_label} to replay strategies.")
 
     runs = _select_runs(args.strategy, args.profile)
     if not runs:
-        print("No matching strategies selected.", file=sys.stderr)
-        return 1
+        return _fail("No matching strategies selected.")
 
-    print(f"Source : {source_label}")
+    meta = {
+        "source": source_label,
+        "ticks": len(ticks),
+        "bars": len(bars),
+        "bar_minutes": params.bar_minutes,
+        "start_ist": bars[0].time_ist,
+        "end_ist": bars[-1].time_ist,
+        "open": round(bars[0].open, 2),
+        "close": round(bars[-1].close, 2),
+        "high": round(max(b.high for b in bars), 2),
+        "low": round(min(b.low for b in bars), 2),
+        "params": asdict(params),
+    }
+
+    is_sweep = any([args.grid_sl, args.grid_tgt, args.grid_bo, args.grid_profit_lock])
+    if is_sweep:
+        sls = _parse_float_grid(args.grid_sl, params.sl_pct)
+        tgts = _parse_float_grid(args.grid_tgt, params.tgt_pct)
+        bos = _parse_float_grid(args.grid_bo, params.bo_pts)
+        pls = _parse_float_grid(args.grid_profit_lock, params.profit_lock_drop_pct)
+        combos = list(itertools.product(sls, tgts, bos, pls))
+        if len(combos) * len(runs) > 300:
+            return _fail(f"Parameter grid too large ({len(combos) * len(runs)} runs). Keep total runs <= 300.")
+        sweep_results: list[tuple[StrategySummary, str]] = []
+        for sl, tgt, bo, pl in combos:
+            p = ReplayParams(**asdict(params))
+            p.sl_pct, p.tgt_pct, p.bo_pts, p.profit_lock_drop_pct = sl, tgt, bo, pl
+            tag = f"SL={sl:g}% TGT={tgt:g}% BO={bo:g} PL={pl:g}%"
+            for s_name, prof in runs:
+                res = replay_strategy(bars, s_name, prof, p)
+                res.params_tag = tag
+                sweep_results.append((res, tag))
+        sweep_results.sort(key=lambda x: x[0].net_pnl, reverse=True)
+        top_n = max(1, min(50, int(args.top or 10)))
+        top_items = [r for r, _ in sweep_results[:top_n]]
+        if args.json_stdout:
+            print(json.dumps({
+                "ok": True,
+                "mode": "sweep",
+                "total_runs": len(sweep_results),
+                "meta": meta,
+                "summaries": [asdict(r) for r in top_items],
+            }))
+            return 0
+        print(f"Source : {source_label} ({len(ticks)} ticks)")
+        print(
+            f"Session: {bars[0].time_ist} -> {bars[-1].time_ist} IST ({len(bars)} x {params.bar_minutes}m bars) | "
+            f"Spot {bars[0].open:.2f} -> {bars[-1].close:.2f} (H {max(b.high for b in bars):.2f} / L {min(b.low for b in bars):.2f})"
+        )
+        print(f"\n=== Parameter Sweep Top {top_n} (of {len(sweep_results)} runs) ===")
+        hdr = f"{'Strategy':<20} {'Profile':<12} {'Params':<32} {'Tr':>3} {'Win%':>6} {'Net PnL':>10} {'PF':>6} {'MaxDD':>9}"
+        print(hdr)
+        print("-" * len(hdr))
+        for res in top_items:
+            print(
+                f"{res.strategy:<20} {res.profile:<12} {res.params_tag:<32} {res.trades:>3} "
+                f"{res.win_rate_pct:>5.1f}% {res.net_pnl:>10.2f} {res.profit_factor:>6.2f} {res.max_drawdown:>9.2f}"
+            )
+        if args.export_json:
+            _export_json(top_items, {**meta, "sweep": True}, Path(args.export_json))
+        return 0
+
+    summaries = [replay_strategy(bars, s_name, prof, params) for s_name, prof in runs]
+    if args.json_stdout:
+        print(json.dumps({
+            "ok": True,
+            "mode": "compare",
+            "meta": meta,
+            "summaries": [asdict(s) for s in summaries],
+        }))
+        return 0
+
+    print(f"Source : {source_label} ({len(ticks)} ticks)")
     print(
         f"Session: {bars[0].time_ist} -> {bars[-1].time_ist} IST ({len(bars)} x {params.bar_minutes}m bars) | "
         f"Spot {bars[0].open:.2f} -> {bars[-1].close:.2f} (H {max(b.high for b in bars):.2f} / L {min(b.low for b in bars):.2f})"
@@ -1160,44 +1237,13 @@ def main(argv: Optional[list[str]] = None) -> int:
         f"ProfitLock={params.profit_lock_drop_pct}%@{params.profit_lock_arm_pct}% "
         f"BO={params.bo_pts}pts Rej={params.rej_pts}pts Strike={params.strike_mode} Lots={params.lots} IV={params.iv*100:.1f}%"
     )
-
-    is_sweep = any([args.grid_sl, args.grid_tgt, args.grid_bo, args.grid_profit_lock])
-    if is_sweep:
-        sls = _parse_float_grid(args.grid_sl, params.sl_pct)
-        tgts = _parse_float_grid(args.grid_tgt, params.tgt_pct)
-        bos = _parse_float_grid(args.grid_bo, params.bo_pts)
-        pls = _parse_float_grid(args.grid_profit_lock, params.profit_lock_drop_pct)
-        sweep_results: list[tuple[StrategySummary, str]] = []
-        for sl, tgt, bo, pl in itertools.product(sls, tgts, bos, pls):
-            p = ReplayParams(**asdict(params))
-            p.sl_pct, p.tgt_pct, p.bo_pts, p.profit_lock_drop_pct = sl, tgt, bo, pl
-            tag = f"SL={sl:g}% TGT={tgt:g}% BO={bo:g} PL={pl:g}%"
-            for s_name, prof in runs:
-                res = replay_strategy(bars, s_name, prof, p)
-                res.params_tag = tag
-                sweep_results.append((res, tag))
-        sweep_results.sort(key=lambda x: x[0].net_pnl, reverse=True)
-        print(f"\n=== Parameter Sweep Top {args.top} (of {len(sweep_results)} runs) ===")
-        hdr = f"{'Strategy':<20} {'Profile':<12} {'Params':<32} {'Tr':>3} {'Win%':>6} {'Net PnL':>10} {'PF':>6} {'MaxDD':>9}"
-        print(hdr)
-        print("-" * len(hdr))
-        for res, tag in sweep_results[: args.top]:
-            print(
-                f"{res.strategy:<20} {res.profile:<12} {tag:<32} {res.trades:>3} "
-                f"{res.win_rate_pct:>5.1f}% {res.net_pnl:>10.2f} {res.profit_factor:>6.2f} {res.max_drawdown:>9.2f}"
-            )
-        if args.export_json:
-            _export_json([r for r, _ in sweep_results[: args.top]], {"source": source_label, "sweep": True}, Path(args.export_json))
-        return 0
-
-    summaries = [replay_strategy(bars, s_name, prof, params) for s_name, prof in runs]
     _print_leaderboard(summaries, f"Strategy Comparison ({params.symbol} · {len(bars)} x {params.bar_minutes}m bars)")
     if not args.no_trades:
         _print_trades(summaries)
     if args.export_csv:
         _export_csv(summaries, Path(args.export_csv))
     if args.export_json:
-        _export_json(summaries, {"source": source_label, "params": asdict(params)}, Path(args.export_json))
+        _export_json(summaries, meta, Path(args.export_json))
     return 0
 
 
