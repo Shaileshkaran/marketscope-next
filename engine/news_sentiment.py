@@ -18,11 +18,17 @@ import hashlib
 import json
 import os
 import re
+import sys
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, wait as futures_wait
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 
 import feedparser
 from textblob import TextBlob

@@ -237,9 +237,12 @@ function runOfflineTraining(pythonBin, { symbol = '^NSEI', period = '60d', timeo
   const cleanPeriod = ['30d', '60d'].includes(period) ? period : '60d';
 
   return new Promise((resolve, reject) => {
+    const existingPyPath = process.env.PYTHONPATH || '';
+    const pyPath = existingPyPath ? `${CONFIG.rootDir}${path.delimiter}${existingPyPath}` : CONFIG.rootDir;
     const child = spawn(pythonBin, [LAB_SCRIPT, '--train', '--symbol', cleanSym, '--period', cleanPeriod], {
       cwd: CONFIG.rootDir,
       stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...process.env, PYTHONPATH: pyPath, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' },
     });
     let stdout = '';
     let stderr = '';
